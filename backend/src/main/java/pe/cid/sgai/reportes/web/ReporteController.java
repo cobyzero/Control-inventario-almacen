@@ -20,6 +20,7 @@ import pe.cid.sgai.inventario.application.dto.ValorizacionCategoriaDto;
 import pe.cid.sgai.reportes.application.ReporteService;
 import pe.cid.sgai.reportes.application.dto.BajaRotacionResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.util.FechaUtil;
 import pe.cid.sgai.shared.web.ApiRutas;
 
@@ -40,7 +41,7 @@ public class ReporteController {
     public ResponseEntity<List<LoteVencimientoDto>> vencimientos(
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) Integer dias) {
-        return ResponseEntity.ok(service.vencimientos(almacenId, dias));
+        return ResponseEntity.ok(service.vencimientos(ContextoSeguridad.resolverAlmacen(almacenId), dias));
     }
 
     @Operation(summary = "Valorizacion del inventario por categoria")
@@ -48,7 +49,7 @@ public class ReporteController {
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<List<ValorizacionCategoriaDto>> valorizacion(
             @RequestParam(required = false) Long almacenId) {
-        return ResponseEntity.ok(service.valorizacion(almacenId));
+        return ResponseEntity.ok(service.valorizacion(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 
     @Operation(summary = "Consumo por area y centro de costo (mensual)")
@@ -57,7 +58,7 @@ public class ReporteController {
     public ResponseEntity<List<ConsumoMensualDto>> consumo(
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) Integer meses) {
-        return ResponseEntity.ok(service.consumo(almacenId, meses));
+        return ResponseEntity.ok(service.consumo(ContextoSeguridad.resolverAlmacen(almacenId), meses));
     }
 
     @Operation(summary = "Rotacion de productos por consumo")
@@ -66,7 +67,7 @@ public class ReporteController {
     public ResponseEntity<List<RotacionProductoDto>> rotacion(
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) Integer dias) {
-        return ResponseEntity.ok(service.rotacion(almacenId, dias));
+        return ResponseEntity.ok(service.rotacion(ContextoSeguridad.resolverAlmacen(almacenId), dias));
     }
 
     @Operation(summary = "Productos con saldo inmovilizado (sin movimiento en el periodo)")
@@ -74,7 +75,7 @@ public class ReporteController {
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<List<BajaRotacionResponse>> bajaRotacion(
             @RequestParam(required = false) Long almacenId) {
-        return ResponseEntity.ok(service.bajaRotacion(almacenId));
+        return ResponseEntity.ok(service.bajaRotacion(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 
     @Operation(summary = "Productos que requieren reposicion")
@@ -82,7 +83,7 @@ public class ReporteController {
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<List<StockConsolidadoResponse>> reposicion(
             @RequestParam(required = false) Long almacenId) {
-        return ResponseEntity.ok(service.reposicion(almacenId));
+        return ResponseEntity.ok(service.reposicion(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 
     @Operation(summary = "Exporta el kardex valorizado a CSV")
@@ -93,14 +94,14 @@ public class ReporteController {
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
-        return csv(service.kardexCsv(productoId, almacenId, desde, hasta), "kardex");
+        return csv(service.kardexCsv(productoId, ContextoSeguridad.resolverAlmacen(almacenId), desde, hasta), "kardex");
     }
 
     @Operation(summary = "Exporta el saldo consolidado a CSV")
     @GetMapping("/stock.csv")
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<byte[]> stockCsv(@RequestParam(required = false) Long almacenId) {
-        return csv(service.stockCsv(almacenId), "stock");
+        return csv(service.stockCsv(ContextoSeguridad.resolverAlmacen(almacenId)), "stock");
     }
 
     @Operation(summary = "Exporta el reporte de vencimientos a CSV")
@@ -108,7 +109,7 @@ public class ReporteController {
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<byte[]> vencimientosCsv(@RequestParam(required = false) Long almacenId,
                                                   @RequestParam(required = false) Integer dias) {
-        return csv(service.vencimientosCsv(almacenId, dias), "vencimientos");
+        return csv(service.vencimientosCsv(ContextoSeguridad.resolverAlmacen(almacenId), dias), "vencimientos");
     }
 
     @Operation(summary = "Exporta el consumo por area a CSV")
@@ -116,7 +117,7 @@ public class ReporteController {
     @PreAuthorize("hasAuthority('" + Permisos.REPORTE_LEER + "')")
     public ResponseEntity<byte[]> consumoCsv(@RequestParam(required = false) Long almacenId,
                                              @RequestParam(required = false) Integer meses) {
-        return csv(service.consumoCsv(almacenId, meses), "consumo");
+        return csv(service.consumoCsv(ContextoSeguridad.resolverAlmacen(almacenId), meses), "consumo");
     }
 
     private ResponseEntity<byte[]> csv(byte[] contenido, String nombre) {

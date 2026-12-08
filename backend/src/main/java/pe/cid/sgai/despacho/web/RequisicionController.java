@@ -23,6 +23,7 @@ import pe.cid.sgai.despacho.application.dto.RequisicionRequest;
 import pe.cid.sgai.despacho.application.dto.RequisicionResponse;
 import pe.cid.sgai.despacho.domain.EstadoRequisicion;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -45,8 +46,28 @@ public class RequisicionController {
             @RequestParam(required = false) EstadoRequisicion estado,
             @RequestParam(defaultValue = "false") boolean soloMias,
             @PageableDefault(size = 20, sort = "fecha") Pageable pageable) {
+        var usuario = ContextoSeguridad.requerido();
+        boolean solicitante = usuario.roles().contains("SOLICITANTE");
+        if (usuario.tieneVisionGlobal()) {
+            if (almacenSolicitanteId != null) ContextoSeguridad.verificarAlmacen(almacenSolicitanteId);
+            if (almacenAtencionId != null) ContextoSeguridad.verificarAlmacen(almacenAtencionId);
+        } else if (solicitante) {
+            // El solicitante solo consulta las requisiciones que el mismo registro.
+            if (almacenSolicitanteId != null) ContextoSeguridad.verificarAlmacen(almacenSolicitanteId);
+            // El destino puede ser un almacen distinto; la consulta sigue limitada a sus propias solicitudes.
+        } else {
+            // El personal operativo consulta las requisiciones que debe atender en su almacen.
+            if (almacenAtencionId != null) {
+                ContextoSeguridad.verificarAlmacen(almacenAtencionId);
+            } else {
+                almacenAtencionId = ContextoSeguridad.resolverAlmacen(null);
+            }
+            // Si el destino está autorizado, se permite filtrar por almacén solicitante:
+            // son requisiciones dirigidas al almacén operativo del usuario.
+        }
+        boolean soloMiasEfectivo = soloMias || solicitante;
         return ResponseEntity.ok(service.buscar(almacenAtencionId, almacenSolicitanteId, estado,
-                soloMias, pageable));
+                soloMiasEfectivo, pageable));
     }
 
     @GetMapping("/{id}")
@@ -59,6 +80,7 @@ public class RequisicionController {
     @GetMapping("/{id}/despachos")
     @PreAuthorize("hasAuthority('" + Permisos.DESPACHO_LEER + "')")
     public ResponseEntity<List<DespachoResponse>> despachos(@PathVariable Long id) {
+        service.buscarEntidad(id); // valida el alcance sobre los almacenes de la requisicion
         return ResponseEntity.ok(despachoService.porRequisicion(id));
     }
 

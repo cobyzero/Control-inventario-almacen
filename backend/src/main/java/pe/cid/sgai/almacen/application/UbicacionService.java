@@ -13,6 +13,7 @@ import pe.cid.sgai.almacen.domain.Ubicacion;
 import pe.cid.sgai.almacen.repository.AlmacenRepository;
 import pe.cid.sgai.almacen.repository.UbicacionRepository;
 import pe.cid.sgai.shared.application.BaseCrudService;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.exception.NegocioException;
 import pe.cid.sgai.shared.exception.RecursoNoEncontradoException;
@@ -53,6 +54,7 @@ public class UbicacionService extends BaseCrudService<Ubicacion, UbicacionReques
 
     @Override
     protected void validarCreacion(UbicacionRequest request) {
+        ContextoSeguridad.verificarAlmacen(request.almacenId());
         if (repository.existsByAlmacenIdAndCodigoIgnoreCase(request.almacenId(), request.codigo())) {
             throw new NegocioException(CodigoError.DUPLICADO,
                     "La ubicacion ya existe en el almacen seleccionado");
@@ -61,6 +63,8 @@ public class UbicacionService extends BaseCrudService<Ubicacion, UbicacionReques
 
     @Override
     protected void validarActualizacion(Ubicacion entidad, UbicacionRequest request) {
+        ContextoSeguridad.verificarAlmacen(entidad.getAlmacen().getId());
+        ContextoSeguridad.verificarAlmacen(request.almacenId());
         if (repository.existsByAlmacenIdAndCodigoIgnoreCaseAndIdNot(
                 request.almacenId(), request.codigo(), entidad.getId())) {
             throw new NegocioException(CodigoError.DUPLICADO,
@@ -99,6 +103,11 @@ public class UbicacionService extends BaseCrudService<Ubicacion, UbicacionReques
         if (request.activo() != null) {
             entidad.setActivo(request.activo());
         }
+    }
+
+    @Override
+    protected void validarEliminacion(Ubicacion entidad) {
+        ContextoSeguridad.verificarAlmacen(entidad.getAlmacen().getId());
     }
 
     @Override

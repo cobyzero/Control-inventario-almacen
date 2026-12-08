@@ -44,9 +44,11 @@ public class AuthService {
     private final UsuarioMapper usuarioMapper;
     private final AuditoriaService auditoriaService;
     private final PropiedadesSgai propiedades;
+    private final pe.cid.sgai.seguridad.infrastructure.CaptchaService captchaService;
 
     @Transactional
     public TokenResponse login(LoginRequest request) {
+        captchaService.verificar(request.captchaToken(), AuditoriaService.ipActual());
         String identificador = request.usuario().trim();
         Usuario usuario = usuarioRepository.buscarPorUsernameOEmail(identificador).orElse(null);
 
@@ -84,6 +86,12 @@ public class AuthService {
      * Renovacion del access token con rotacion del refresh token. El reuso de un
      * token ya rotado revoca toda la sesion del usuario (deteccion de robo).
      */
+    @Transactional(readOnly = true)
+    public pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse configuracionCaptcha() {
+        return new pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse(
+                captchaService.habilitado(), captchaService.siteKey());
+    }
+
     @Transactional
     public TokenResponse refrescar(String refreshToken) {
         String hash = jwtService.hashear(refreshToken);

@@ -11,6 +11,7 @@ public record PropiedadesSgai(
         Jwt jwt,
         Seguridad seguridad,
         Cors cors,
+        Captcha captcha,
         Inventario inventario,
         String zonaHoraria,
         String moneda,
@@ -25,6 +26,9 @@ public record PropiedadesSgai(
     }
 
     public record Cors(List<String> origenes) {
+    }
+
+    public record Captcha(boolean enabled, String siteKey, String secretKey, String verifyUrl) {
     }
 
     public record Inventario(boolean permitirStockNegativo, List<Integer> tramosVencimientoDias,

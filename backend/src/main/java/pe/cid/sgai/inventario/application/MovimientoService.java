@@ -96,8 +96,12 @@ public class MovimientoService {
 
     @Transactional(readOnly = true)
     public Movimiento buscarEntidad(Long id) {
-        return repository.findById(id)
+        Movimiento movimiento = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("movimiento", id));
+        ContextoSeguridad.verificarAlcanceEnUnoDe(
+                movimiento.getAlmacenOrigen() == null ? null : movimiento.getAlmacenOrigen().getId(),
+                movimiento.getAlmacenDestino() == null ? null : movimiento.getAlmacenDestino().getId());
+        return movimiento;
     }
 
     // ------------------------------------------------------------------

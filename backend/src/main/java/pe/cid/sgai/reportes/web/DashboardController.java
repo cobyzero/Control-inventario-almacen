@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pe.cid.sgai.reportes.application.DashboardService;
 import pe.cid.sgai.reportes.application.dto.DashboardResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 
 @Tag(name = "Dashboard", description = "Indicadores de gestion del almacen")
@@ -27,6 +28,6 @@ public class DashboardController {
     @PreAuthorize("hasAuthority('" + Permisos.DASHBOARD_LEER + "')")
     public ResponseEntity<DashboardResponse> indicadores(
             @RequestParam(required = false) Long almacenId) {
-        return ResponseEntity.ok(service.indicadores(almacenId));
+        return ResponseEntity.ok(service.indicadores(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 }

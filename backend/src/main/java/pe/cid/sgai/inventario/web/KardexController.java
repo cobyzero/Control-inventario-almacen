@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pe.cid.sgai.inventario.application.KardexService;
 import pe.cid.sgai.inventario.application.dto.KardexResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -37,6 +38,6 @@ public class KardexController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @PageableDefault(size = 50) Pageable pageable) {
-        return ResponseEntity.ok(service.consultar(productoId, almacenId, desde, hasta, pageable));
+        return ResponseEntity.ok(service.consultar(productoId, ContextoSeguridad.resolverAlmacen(almacenId), desde, hasta, pageable));
     }
 }

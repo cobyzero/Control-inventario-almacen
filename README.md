@@ -43,7 +43,7 @@ en [`docs/01-PLAN-DE-IMPLEMENTACION.md`](docs/01-PLAN-DE-IMPLEMENTACION.md).
 
 | Módulo | Qué resuelve |
 |---|---|
-| **Seguridad** | Autenticación JWT, 7 roles, 43 permisos granulares, alcance por almacén, bitácora de auditoría |
+| **Seguridad** | JWT, RBAC, filtrado por almacén en backend, política de contraseñas, bloqueo por intentos, Turnstile y auditoría |
 | **Catálogo** | Productos con registro sanitario, condición de almacenamiento, vida útil mínima y parámetros de reposición |
 | **Almacenes** | Sedes, zonas y ubicaciones (cuarentena, refrigerado, cuarentena de rechazos) |
 | **Inventario** | Lotes y vencimientos, saldos por ubicación, movimientos, kardex valorizado con costo promedio ponderado, transferencias entre sedes |
@@ -190,6 +190,8 @@ Cada módulo del backend sigue la misma separación interna:
 | [02 · Requerimientos](docs/02-REQUERIMIENTOS.md) | Roles, matriz de permisos, 45 historias de usuario con criterios de aceptación y requisitos no funcionales |
 | [03 · Arquitectura](docs/03-ARQUITECTURA.md) | Decisiones, capas, patrones y convenciones |
 | [04 · Modelo de datos](docs/04-MODELO-DE-DATOS.md) | Tablas, índices y reglas de integridad |
-| [05 · Seguridad](docs/05-SEGURIDAD.md) | Autenticación, autorización, política de contraseñas y auditoría |
+| [05 · Seguridad](docs/05-SEGURIDAD.md) | Autenticación, autorización, filtrado por almacén, CAPTCHA, política de contraseñas y auditoría |
+| [Resumen de implementación de seguridad](SEGURIDAD_IMPLEMENTADA.md) | Cambios realizados, validaciones y configuración pendiente para producción |
 | [06 · Product backlog](docs/06-PRODUCT-BACKLOG.md) | Backlog estimado (220 puntos) y backlog por sprint |
 | [07 · Manual de usuario](docs/07-MANUAL-DE-USUARIO.md) | Operación diaria del sistema por rol |
+| [08 · WAF Cloudflare](docs/08-WAF-CLOUDFLARE.md) | Despliegue TLS de origen, Cloudflare WAF, rate limiting y restricción del origen |

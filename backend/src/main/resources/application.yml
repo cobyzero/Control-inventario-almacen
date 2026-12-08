@@ -72,6 +72,11 @@ sgai:
     login-por-minuto: 10
   cors:
     origenes: ${SGAI_CORS_ORIGINS:http://localhost:4200}
+  captcha:
+    enabled: ${SGAI_CAPTCHA_ENABLED:false}
+    site-key: ${SGAI_CAPTCHA_SITE_KEY:}
+    secret-key: ${SGAI_CAPTCHA_SECRET_KEY:}
+    verify-url: https://challenges.cloudflare.com/turnstile/v0/siteverify
   inventario:
     permitir-stock-negativo: false
     tramos-vencimiento-dias: 30,60,90

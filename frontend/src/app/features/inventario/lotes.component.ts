@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Opcion } from '../../core/models/api.model';
 import { EstadoLote, Lote, TrazabilidadLote } from '../../core/models/inventario.model';
 import { NotificacionService } from '../../core/services/notificacion.service';
+import { AlmacenContextoService } from '../../core/services/almacen-contexto.service';
 import { HasPermisoDirective } from '../../shared/directives/has-permiso.directive';
 import { CantidadPipe } from '../../shared/pipes/cantidad.pipe';
 import { FechaPipe } from '../../shared/pipes/fecha.pipe';
@@ -242,6 +243,7 @@ export class LotesComponent {
   private readonly servicio = inject(LoteConsultaService);
   private readonly notificacion = inject(NotificacionService);
   private readonly fb = inject(FormBuilder);
+  protected readonly contexto = inject(AlmacenContextoService);
 
   protected readonly tono = tonoDeEstado;
   protected readonly etiqueta = etiquetaEstado;
@@ -265,7 +267,8 @@ export class LotesComponent {
   ];
 
   protected readonly lista = new ListaPaginada<Lote>(
-    (parametros) => this.servicio.buscar(parametros), { sort: 'fechaVencimiento,asc' });
+    (parametros) => this.servicio.buscar({ ...parametros, almacenId: this.contexto.seleccionadoId() }),
+    { sort: 'fechaVencimiento,asc' });
 
   protected readonly loteEnCambio = signal<Lote | null>(null);
   protected readonly trazabilidad = signal<TrazabilidadLote | null>(null);
@@ -277,7 +280,10 @@ export class LotesComponent {
   });
 
   constructor() {
-    this.lista.recargar();
+    effect(() => {
+      const almacenId = this.contexto.seleccionadoId();
+      if (almacenId !== null) this.lista.filtrar({ almacenId });
+    });
   }
 
   /** Solo se ofrecen las transiciones validas desde el estado actual. */
@@ -308,8 +314,8 @@ export class LotesComponent {
     const { estado, motivo } = this.formularioCambio.getRawValue();
     this.guardando.set(true);
     const peticion = estado === 'LIBERADO'
-      ? this.servicio.liberar(lote.id, motivo)
-      : this.servicio.cambiarEstado(lote.id, { estado: estado as EstadoLote, motivo });
+      ? this.servicio.liberar(lote.id, motivo, this.contexto.seleccionadoId())
+      : this.servicio.cambiarEstado(lote.id, { estado: estado as EstadoLote, motivo }, this.contexto.seleccionadoId());
     peticion.subscribe({
       next: (actualizado) => {
         this.guardando.set(false);
@@ -323,6 +329,6 @@ export class LotesComponent {
   }
 
   protected verTrazabilidad(lote: Lote): void {
-    this.servicio.trazabilidad(lote.id).subscribe((traza) => this.trazabilidad.set(traza));
+    this.servicio.trazabilidad(lote.id, this.contexto.seleccionadoId()).subscribe((traza) => this.trazabilidad.set(traza));
   }
 }

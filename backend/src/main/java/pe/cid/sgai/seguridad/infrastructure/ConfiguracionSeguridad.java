@@ -33,7 +33,7 @@ import java.util.List;
 public class ConfiguracionSeguridad {
 
     private static final String[] RUTAS_PUBLICAS = {
-            "/api/v1/auth/login", "/api/v1/auth/refresh",
+            "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/captcha-config",
             "/actuator/health", "/actuator/health/**", "/actuator/info",
             "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
     };
@@ -77,6 +77,12 @@ public class ConfiguracionSeguridad {
                             res.setHeader("Permissions-Policy",
                                     "geolocation=(), microphone=(), camera=()");
                             res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+                            res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+                            res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+                            if (req.getRequestURI().startsWith("/api/")) {
+                                res.setHeader("Cache-Control", "no-store, max-age=0");
+                                res.setHeader("Pragma", "no-cache");
+                            }
                         }))
                 .addFilterBefore(filtroLimiteIntentos, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(filtroJwt, UsernamePasswordAuthenticationFilter.class)

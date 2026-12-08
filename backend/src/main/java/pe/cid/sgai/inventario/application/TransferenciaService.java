@@ -220,8 +220,11 @@ public class TransferenciaService {
 
     @Transactional(readOnly = true)
     public Transferencia buscarEntidad(Long id) {
-        return repository.findById(id)
+        Transferencia transferencia = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("transferencia", id));
+        ContextoSeguridad.verificarAlcanceEnUnoDe(
+                transferencia.getAlmacenOrigen().getId(), transferencia.getAlmacenDestino().getId());
+        return transferencia;
     }
 
     private BigDecimal costoDe(Producto producto, Lote lote) {

@@ -16,6 +16,8 @@ import java.util.Optional;
 
 public interface StockRepository extends JpaRepository<Stock, Long> {
 
+    boolean existsByLoteIdAndAlmacenId(Long loteId, Long almacenId);
+
     /** Busca la celda exacta de saldo (producto - almacen - lote - ubicacion). */
     @Query("""
             select s from Stock s
@@ -74,8 +76,13 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
     BigDecimal saldoProductoAlmacen(@Param("productoId") Long productoId,
                                     @Param("almacenId") Long almacenId);
 
-    @Query("select s from Stock s where s.lote.id = :loteId and s.cantidad > 0")
-    List<Stock> porLote(@Param("loteId") Long loteId);
+    @Query("select s from Stock s where s.lote.id = :loteId and s.cantidad > 0 "
+            + "and (:almacenId is null or s.almacen.id = :almacenId)")
+    List<Stock> porLote(@Param("loteId") Long loteId, @Param("almacenId") Long almacenId);
+
+    @Query("select coalesce(sum(s.cantidad), 0) from Stock s "
+            + "where s.lote.id = :loteId and (:almacenId is null or s.almacen.id = :almacenId)")
+    BigDecimal saldoLote(@Param("loteId") Long loteId, @Param("almacenId") Long almacenId);
 
     /**
      * Celdas con saldo de un producto en un almacen para un lote concreto

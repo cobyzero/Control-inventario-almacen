@@ -1,0 +1,11 @@
+# Despliegue detras de Cloudflare WAF con certificado Cloudflare Origin CA.
+# Antes de iniciar, cree ./certs/cloudflare-origin.pem y ./certs/cloudflare-origin-key.pem.
+# Ejecucion: docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --build
+services:
+  web:
+    ports:
+      - '${WEB_HTTPS_PORT:-8443}:8443'
+    volumes:
+      - ./frontend/nginx-cloudflare.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs/cloudflare-origin.pem:/etc/nginx/certs/origin.pem:ro
+      - ./certs/cloudflare-origin-key.pem:/etc/nginx/certs/origin-key.pem:ro

@@ -17,6 +17,9 @@ public interface AlmacenRepository extends JpaRepository<Almacen, Long> {
 
     List<Almacen> findAllByActivoTrueOrderByNombreAsc();
 
+    org.springframework.data.domain.Page<Almacen> findAllByIdInAndActivoTrue(
+            java.util.Collection<Long> ids, org.springframework.data.domain.Pageable pageable);
+
     List<Almacen> findAllByTipoAlmacenAndActivoTrue(TipoAlmacen tipoAlmacen);
 
     Optional<Almacen> findFirstByTipoAlmacenAndSedeIgnoreCaseAndActivoTrue(TipoAlmacen tipo, String sede);

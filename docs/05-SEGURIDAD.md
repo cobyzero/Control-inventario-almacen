@@ -1,88 +1,118 @@
-# Seguridad — SGAI-CID
+# Política de seguridad y controles técnicos — SGAI-CID
 
-El sistema maneja información de abastecimiento clínico (insumos y medicamentos usados en
-hemodiálisis). No almacena datos clínicos ni identificables de pacientes; el consumo se registra por
-**área y centro de costo**, no por paciente, para no incorporar datos sensibles de salud
-(Ley 29733 de Protección de Datos Personales).
+## 1. Objetivo y alcance
 
-## 1. Autenticación
+Esta política establece los controles de autenticación, autorización, protección de datos, seguridad de la API y operación del SGAI-CID. El sistema administra información de abastecimiento e inventarios; las existencias y movimientos se organizan por almacén, producto, lote y ubicación.
 
-| Aspecto | Implementación |
+El control de acceso por almacén se aplica en el backend. La interfaz Angular puede ocultar opciones, pero nunca sustituye la validación de autorización del servidor.
+
+## 2. Autenticación y acceso
+
+| Control | Implementación |
 |---|---|
-| Esquema | JWT **Bearer** firmado `HS512`; secreto de ≥ 64 bytes por variable de entorno `SGAI_JWT_SECRET` (la aplicación no arranca en `prod` sin él) |
-| Access token | 15 min · claims: `sub`, `uid`, `roles`, `permisos`, `almacenes`, `jti`, `iat`, `exp`, `iss=sgai-cid` |
-| Refresh token | 8 h · opaco (UUID de 256 bits), **se almacena solo su hash SHA-256**, con rotación en cada uso y revocación del anterior (detección de reuso ⇒ se revocan todos los tokens del usuario) |
-| Login transitivo | El frontend renueva el access token de forma transparente: el interceptor captura `401`, encola las peticiones en vuelo, llama a `POST /auth/refresh` una sola vez y las reintenta; el usuario nunca vuelve a la pantalla de login mientras el refresh sea válido |
-| Contraseñas | BCrypt coste 12; política: ≥ 10 caracteres con mayúscula, minúscula, dígito y símbolo; sin reutilizar las 3 últimas; cambio obligatorio en el primer acceso |
-| Fuerza bruta | 5 intentos fallidos en 15 min ⇒ bloqueo de 15 min; todo intento (exitoso o no) se registra con IP y `user-agent`; respuesta genérica `Credenciales inválidas` para no revelar usuarios |
-| Cierre de sesión | `POST /auth/logout` revoca el refresh token; el frontend limpia memoria y almacenamiento |
-| Almacenamiento en cliente | Access token en memoria (signal) y refresh token en `localStorage` con marca de expiración; sin tokens en URL ni en `sessionStorage` compartido |
+| Sesiones | API sin estado mediante Spring Security y JWT Bearer. |
+| Access token | JWT firmado con HS512; duración configurada en `sgai.jwt.access-token-minutos` (15 minutos por defecto). |
+| Refresh token | Token opaco aleatorio; en base de datos se conserva el hash SHA-256. Cada renovación rota el token anterior; el reuso de uno revocado invalida las sesiones del usuario. |
+| Contraseñas | BCrypt con factor 12. Mínimo de 10 caracteres y combinación de mayúsculas, minúsculas, números y símbolos. |
+| Historial | Se impide reutilizar las últimas 3 contraseñas, según configuración. |
+| Primer acceso | La contraseña temporal obliga a cambiarla antes de acceder a las funciones operativas. |
+| Bloqueo por usuario | 5 intentos incorrectos dentro de 15 minutos provocan bloqueo temporal de 15 minutos (valores configurables). |
+| Límite por IP | Filtro de backend configurable y limitación adicional en Nginx para el endpoint de login. |
+| CAPTCHA | Cloudflare Turnstile. Si está habilitado, el backend exige y verifica el token directamente contra Siteverify. En perfil `prod` el backend no inicia si CAPTCHA no está habilitado y no hay claves configuradas. |
 
-## 2. Autorización
+El mensaje de credenciales incorrectas no revela si el usuario existe. Los intentos exitosos y fallidos se registran con usuario, IP, agente de usuario y fecha cuando corresponde.
 
-Modelo **RBAC con permisos granulares**: `usuario → roles → permisos`, con el permiso como
-autoridad de Spring Security (`modulo:recurso:accion`). El rol nunca se consulta directamente en el
-código de negocio; siempre el permiso.
+## 3. Autorización y filtrado de datos
 
-```java
-@PreAuthorize("hasAuthority('inventario:movimiento:registrar')")
-public MovimientoResponse registrarIngreso(IngresoRequest req) { … }
-```
+El sistema utiliza RBAC con permisos granulares (`módulo:recurso:acción`) y alcance por almacén.
 
-- **Alcance por almacén:** además del permiso, `AlmacenAccessService.verificarAcceso(almacenId)`
-  valida que el usuario tenga el almacén asignado (salvo `ADMIN`/`JEFE_ALMACEN`), devolviendo
-  `403 ALMACEN_NO_AUTORIZADO`. Evita que el almacenero de una sede mueva stock de otra.
-- **Segregación de funciones:** quien crea una orden de compra no puede aprobarla; quien ejecuta un
-  conteo no aprueba su ajuste.
-- **Defensa en profundidad:** la UI oculta acciones con la directiva `*hasPermiso`, pero la
-  decisión real siempre es del servidor.
-- **Cambio de contraseña obligatorio:** un filtro bloquea cualquier endpoint distinto de
-  `/auth/**`, `/perfil` y `/perfil/password` cuando `debeCambiarPassword` es verdadero.
+### 3.1. Reglas de alcance
 
-## 3. Protección de la API
+- `ADMIN`, `JEFE_ALMACEN` y `AUDITOR` mantienen visión global según la definición de roles del sistema.
+- Los demás usuarios solo consultan u operan sobre los almacenes incluidos en sus asignaciones.
+- Si el usuario tiene un solo almacén asignado, el backend puede aplicar ese almacén automáticamente cuando la consulta no envía `almacenId`.
+- Si tiene varios almacenes, debe seleccionar uno. Una consulta sin filtro no se interpreta como acceso global.
+- Si se solicita un `almacenId` ajeno, el backend rechaza la operación con `403 ALMACEN_NO_AUTORIZADO`.
+- La API valida el alcance también al consultar documentos por identificador (órdenes, recepciones, requerimientos, movimientos, transferencias, despachos, conteos y lotes).
+- Las requisiciones de un solicitante se limitan a las creadas por él; el personal operativo consulta las requisiciones que debe atender en un almacén autorizado.
+- La administración de almacenes devuelve solo los almacenes autorizados al usuario sin visión global.
 
-| Control | Detalle |
+La resolución central se implementa en `ContextoSeguridad.resolverAlmacen(...)` y `ContextoSeguridad.verificarAlmacen(...)`. Las rutas de lectura de inventario, movimientos, kardex, compras, recepción, despacho, transferencias, conteos, alertas y reportes aplican ese contexto.
+
+### 3.2. Roles y segregación
+
+- Las decisiones de acceso se ejecutan en Spring Security con `@PreAuthorize` y en los servicios de aplicación.
+- Ocultar un botón o una ruta en Angular no concede ni revoca permisos reales.
+- La auditoría detallada se limita a los roles de administración y auditoría con el permiso correspondiente.
+- Se mantiene la separación de funciones de compra, aprobación, recepción, liberación sanitaria y despacho.
+
+## 4. Protección del login y CAPTCHA
+
+### 4.1. Flujo de autenticación
+
+1. Angular consulta `GET /api/v1/auth/captcha-config` para conocer si Turnstile está habilitado y obtener únicamente la clave pública.
+2. El usuario completa sus credenciales y el desafío Turnstile.
+3. Angular envía `captchaToken` junto con usuario y contraseña a `POST /api/v1/auth/login`.
+4. Spring Boot verifica el token en Cloudflare Siteverify, comprueba `success` y valida que el hostname devuelto corresponda a uno de los orígenes autorizados en `SGAI_CORS_ORIGINS`.
+5. Solo después de superar CAPTCHA se realiza la validación de credenciales y la emisión de tokens.
+
+El secreto de Turnstile nunca se envía al navegador. Si el servicio externo falla o rechaza el token, el login falla de forma segura. Cada intento nuevo requiere un token nuevo.
+
+### 4.2. Configuración
+
+Variables:
+
+- `SGAI_CAPTCHA_ENABLED=true`
+- `SGAI_CAPTCHA_SITE_KEY`
+- `SGAI_CAPTCHA_SECRET_KEY`
+
+En desarrollo local se puede mantener el valor `false` mientras se trabaja con credenciales de prueba. El perfil `prod` exige habilitarlo y proporcionar claves no vacías. Las claves reales se guardan solo en `.env` o en el gestor de secretos del entorno, nunca en Git.
+
+## 5. Protección de la aplicación y la API
+
+| Control | Aplicación |
 |---|---|
-| Validación de entrada | Bean Validation en todos los `record` de request; `@Validated` en servicios; rechazo de campos desconocidos (`FAIL_ON_UNKNOWN_PROPERTIES`) |
-| Inyección SQL | Exclusivamente JPA/JPQL con parámetros y `Specification`; cero concatenación de SQL |
-| XSS | API JSON sin HTML; Angular escapa por defecto y no se usa `innerHTML` con datos del servidor; CSP restrictiva en Nginx |
-| CSRF | No aplica con JWT en cabecera `Authorization` y sesión `STATELESS`; sin cookies de sesión |
-| CORS | Orígenes explícitos por perfil (`SGAI_CORS_ORIGINS`), métodos y cabeceras limitados, `maxAge` 1 h |
-| Cabeceras | `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Content-Security-Policy` |
-| Rate limiting | Bucket por IP+usuario en `/auth/login` (10/min) y límite global por IP en escritura (120/min) |
-| Tamaño de carga | `spring.servlet.multipart.max-file-size` y límite de `max-http-request-header-size` |
-| Fuga de información | `ProblemDetail` sin stack trace; `server.error.include-*: never`; los errores 5xx se registran con `traceId` y el cliente solo recibe el identificador |
-| Enumeración de recursos | Respuestas `404` uniformes y verificación de pertenencia antes de responder |
-| Idempotencia | `Idempotency-Key` obligatoria en los POST que mueven inventario |
-| Dependencias | `mvn versions:display-dependency-updates`, `npm audit` en CI; build falla con vulnerabilidad alta |
+| Validación de entradas | Bean Validation en DTOs de entrada. |
+| Consultas | JPA/JPQL parametrizado; el `almacenId` se valida en servidor antes de consultar. |
+| CORS | Lista explícita de orígenes, métodos y cabeceras permitidas mediante `SGAI_CORS_ORIGINS`. |
+| CSRF | API stateless con Bearer token en cabecera; no utiliza cookies de sesión. |
+| Cabeceras | CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP y no-cache para API. |
+| Rate limiting | Nginx limita login y tráfico de API; Spring mantiene un límite complementario por IP. |
+| Tamaño de solicitud | Nginx limita el cuerpo de solicitudes a 2 MB por defecto. |
+| Errores | Respuestas de error controladas; no se deben exponer trazas de ejecución, secretos ni tokens. |
+| Idempotencia | Las operaciones de inventario utilizan claves de idempotencia para evitar duplicados en reintentos. |
+| Dependencias | Ejecutar `mvn clean verify`, `npm ci`, `npm test` y auditoría de dependencias antes de liberar. |
 
-## 4. Trazabilidad y auditoría
+## 6. WAF perimetral — Cloudflare
 
-1. Toda entidad registra `created_by/created_at/updated_by/updated_at` (`AuditorAware` toma el
-   usuario del `SecurityContext`).
-2. El aspecto `@Auditado` escribe en `auditoria_log` acción, entidad, id, detalle `jsonb`, IP y
-   fecha. La tabla es de solo inserción y se consulta con permiso `auditoria:log:leer`.
-3. `kardex` es de solo inserción: una corrección se hace con movimiento inverso enlazado, de modo
-   que el historial es reconstruible y a prueba de manipulación.
-4. Los cambios de estado de lote (liberación, retención, rechazo) exigen motivo y quedan con el
-   usuario responsable — requisito de inspección sanitaria.
+La configuración Nginx base incorpora cabeceras, CSP, rate limiting y reconocimiento de IP del visitante cuando la petición proviene de los rangos oficiales de Cloudflare. También se añade `nginx-cloudflare.conf` y `docker-compose.cloudflare.yml` para publicar el origen por HTTPS con certificado Cloudflare Origin CA.
 
-## 5. Operación
+**Importante:** el WAF de Cloudflare no se activa solo por incluir archivos en el repositorio. Para que exista protección perimetral real deben configurarse el dominio, el proxy DNS, las reglas WAF y el firewall del servidor. El procedimiento está en `docs/08-WAF-CLOUDFLARE.md`.
 
-- Secretos por variables de entorno/gestor de secretos; `.env` fuera del repositorio
-  (`.gitignore`), con `.env.example` sin valores reales.
-- TLS terminado en el reverse proxy; HTTP redirige a HTTPS.
-- Usuario de base de datos de la aplicación sin privilegios de DDL en producción (Flyway corre con
-  usuario de migración separado); `ddl-auto: validate`.
-- Respaldo diario `pg_dump` cifrado con retención de 30 días y prueba de restauración mensual.
-- Actuator expuesto solo en `/actuator/health` y `/actuator/info` sin detalles; el resto requiere
-  autenticación y el puerto de gestión no se publica.
-- Registro de logs sin contraseñas, tokens ni cabeceras `Authorization` (filtro de enmascarado).
+## 7. Auditoría y trazabilidad
 
-## 6. Verificación
+- Las operaciones relevantes se registran con el aspecto `@Auditado` y la tabla `auditoria_log`.
+- Los intentos de autenticación se conservan en el módulo de seguridad.
+- Los cambios de estado sanitario exigen motivo y registran responsable.
+- El kardex conserva el historial de movimientos; las correcciones se realizan mediante movimientos inversos y no editando el historial.
+- No se deben registrar contraseñas, secretos ni tokens en logs.
 
-| Prueba | Alcance |
-|---|---|
-| Unitaria | Política de contraseñas, bloqueo por intentos, emisión/validación de JWT, rotación de refresh |
-| Integración | Cada endpoint sin token ⇒ `401`; con token sin permiso ⇒ `403`; con almacén ajeno ⇒ `403`; token expirado ⇒ `401` |
-| Manual | Lista de verificación OWASP ASVS nivel 1 antes del cierre del Sprint 6 |
+## 8. Operación segura
+
+- Mantener `.env` fuera del repositorio y restringir sus permisos.
+- En Docker Compose, los puertos de PostgreSQL y API se enlazan a `127.0.0.1`; la aplicación web queda disponible localmente en el puerto configurado. El despliegue Cloudflare añade el puerto TLS 8443.
+- No publicar PostgreSQL ni el puerto directo de API a Internet.
+- Utilizar TLS en el proxy de producción y restringir el acceso al origen a los rangos oficiales de Cloudflare.
+- Aplicar respaldos cifrados y probar restauraciones periódicamente.
+- Mantener actualizados sistema operativo, imágenes Docker, dependencias Java/Node y rangos IP de Cloudflare.
+
+## 9. Controles que deben verificarse antes de producción
+
+- Probar con un usuario asignado a un almacén y otro usuario con almacén diferente; la consulta cruzada debe responder 403.
+- Probar consultas sin `almacenId` para usuarios con uno y varios almacenes.
+- Probar detalles por ID de documentos ajenos.
+- Probar login sin token CAPTCHA, con token inválido, con token vencido y con hostname ajeno.
+- Verificar bloqueo por intentos fallidos y rate limiting.
+- Confirmar que PostgreSQL y API no sean accesibles desde Internet.
+- Confirmar que Cloudflare DNS esté en modo proxied, WAF administrado y reglas de limitación activas.
+- Revisar CSP, TLS y cabeceras en el dominio real.

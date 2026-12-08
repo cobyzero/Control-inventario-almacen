@@ -21,6 +21,7 @@ import pe.cid.sgai.despacho.application.DespachoService;
 import pe.cid.sgai.despacho.application.dto.DespachoRequest;
 import pe.cid.sgai.despacho.application.dto.DespachoResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -41,7 +42,7 @@ public class DespachoController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @PageableDefault(size = 20, sort = "fecha") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, desde, hasta, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), desde, hasta, pageable));
     }
 
     @GetMapping("/{id}")

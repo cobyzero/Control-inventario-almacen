@@ -7,11 +7,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pe.cid.sgai.seguridad.application.AuthService;
 import pe.cid.sgai.seguridad.application.dto.LoginRequest;
+import pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse;
 import pe.cid.sgai.seguridad.application.dto.RefreshRequest;
 import pe.cid.sgai.seguridad.application.dto.TokenResponse;
 import pe.cid.sgai.shared.web.ApiRutas;
@@ -23,6 +25,12 @@ import pe.cid.sgai.shared.web.ApiRutas;
 public class AuthController {
 
     private final AuthService authService;
+
+    @SecurityRequirements
+    @GetMapping("/captcha-config")
+    public ResponseEntity<CaptchaConfigResponse> configuracionCaptcha() {
+        return ResponseEntity.ok(authService.configuracionCaptcha());
+    }
 
     @SecurityRequirements
     @Operation(summary = "Inicia sesion y entrega access y refresh token")

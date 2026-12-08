@@ -27,6 +27,7 @@ public enum CodigoError {
     ALMACEN_NO_AUTORIZADO("No tiene asignado el almacen de la operacion", HttpStatus.FORBIDDEN),
     SEGREGACION_FUNCIONES("Quien registra el documento no puede aprobarlo", HttpStatus.FORBIDDEN),
     DEMASIADAS_PETICIONES("Demasiados intentos, espere un momento", HttpStatus.TOO_MANY_REQUESTS),
+    CAPTCHA_INVALIDO("No se pudo validar la verificacion de seguridad", HttpStatus.UNAUTHORIZED),
 
     STOCK_INSUFICIENTE("Stock insuficiente para la operacion", HttpStatus.CONFLICT),
     LOTE_NO_DISPONIBLE("El lote no se encuentra disponible para despacho", HttpStatus.CONFLICT),

@@ -27,6 +27,12 @@ export interface TokenResponse {
 export interface LoginRequest {
   usuario: string;
   password: string;
+  captchaToken?: string | null;
+}
+
+export interface CaptchaConfig {
+  enabled: boolean;
+  siteKey: string | null;
 }
 
 export interface CambiarPasswordRequest {

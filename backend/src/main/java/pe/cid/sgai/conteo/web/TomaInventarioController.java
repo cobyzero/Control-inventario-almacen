@@ -22,6 +22,7 @@ import pe.cid.sgai.conteo.application.dto.TomaInventarioRequest;
 import pe.cid.sgai.conteo.application.dto.TomaInventarioResponse;
 import pe.cid.sgai.conteo.domain.EstadoToma;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -39,7 +40,7 @@ public class TomaInventarioController {
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) EstadoToma estado,
             @PageableDefault(size = 20, sort = "fechaProgramada") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, estado, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), estado, pageable));
     }
 
     @GetMapping("/{id}")

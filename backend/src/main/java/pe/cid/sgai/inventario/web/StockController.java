@@ -17,6 +17,7 @@ import pe.cid.sgai.inventario.application.dto.StockConsolidadoResponse;
 import pe.cid.sgai.inventario.application.dto.StockResponse;
 import pe.cid.sgai.inventario.application.dto.SugerenciaLoteResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -42,7 +43,7 @@ public class StockController {
             @RequestParam(required = false) String texto,
             @RequestParam(defaultValue = "true") boolean soloConSaldo,
             @PageableDefault(size = 25) Pageable pageable) {
-        return ResponseEntity.ok(stockService.buscar(almacenId, productoId, categoriaId, texto,
+        return ResponseEntity.ok(stockService.buscar(ContextoSeguridad.resolverAlmacen(almacenId), productoId, categoriaId, texto,
                 soloConSaldo, pageable));
     }
 
@@ -54,7 +55,7 @@ public class StockController {
             @RequestParam(required = false) Long categoriaId,
             @RequestParam(required = false) String texto,
             @RequestParam(defaultValue = "false") boolean soloReposicion) {
-        return ResponseEntity.ok(stockService.consolidado(almacenId, categoriaId, texto, soloReposicion));
+        return ResponseEntity.ok(stockService.consolidado(ContextoSeguridad.resolverAlmacen(almacenId), categoriaId, texto, soloReposicion));
     }
 
     @Operation(summary = "Saldo de un producto en un almacen, desglosado por lote")
@@ -63,6 +64,7 @@ public class StockController {
     public ResponseEntity<List<StockResponse>> porProductoYAlmacen(
             @org.springframework.web.bind.annotation.PathVariable Long productoId,
             @org.springframework.web.bind.annotation.PathVariable Long almacenId) {
+        ContextoSeguridad.verificarAlmacen(almacenId);
         return ResponseEntity.ok(stockService.porProductoYAlmacen(productoId, almacenId));
     }
 
@@ -73,6 +75,7 @@ public class StockController {
             @RequestParam Long productoId,
             @RequestParam Long almacenId,
             @RequestParam BigDecimal cantidad) {
+        ContextoSeguridad.verificarAlmacen(almacenId);
         return ResponseEntity.ok(asignacionLoteService.sugerir(productoId, almacenId, cantidad));
     }
 }

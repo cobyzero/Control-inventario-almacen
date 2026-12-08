@@ -47,6 +47,13 @@ public class FiltroLimiteIntentos extends OncePerRequestFilter {
                                     @NonNull FilterChain chain) throws ServletException, IOException {
         String ip = ipDe(request);
         Instant ahora = Instant.now();
+        // Evita crecimiento ilimitado de la cache ante multiples IP de origen.
+        if (ventanas.size() > 10_000) {
+            ventanas.entrySet().removeIf(e -> e.getValue().inicio().plusSeconds(120).isBefore(ahora));
+            if (ventanas.size() > 20_000) {
+                ventanas.clear();
+            }
+        }
         Ventana ventana = ventanas.compute(ip, (clave, actual) -> {
             if (actual == null || actual.inicio().plusSeconds(60).isBefore(ahora)) {
                 return new Ventana(ahora, new AtomicInteger(1));

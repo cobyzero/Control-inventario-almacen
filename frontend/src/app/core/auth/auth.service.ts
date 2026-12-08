@@ -4,6 +4,7 @@ import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
 import { ApiService } from '../http/api.service';
 import {
   CambiarPasswordRequest,
+  CaptchaConfig,
   LoginRequest,
   TokenResponse,
   UsuarioSesion,
@@ -53,6 +54,10 @@ export class AuthService {
     }
     const permisos = this.permisos();
     return codigos.some((codigo) => permisos.has(codigo));
+  }
+
+  obtenerConfiguracionCaptcha(): Observable<CaptchaConfig> {
+    return this.api.get<CaptchaConfig>('/auth/captcha-config');
   }
 
   login(credenciales: LoginRequest): Observable<TokenResponse> {

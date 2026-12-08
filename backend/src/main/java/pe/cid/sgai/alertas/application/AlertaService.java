@@ -17,6 +17,7 @@ import pe.cid.sgai.inventario.application.dto.LoteVencimientoDto;
 import pe.cid.sgai.inventario.application.dto.StockConsolidadoResponse;
 import pe.cid.sgai.inventario.repository.StockRepository;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.exception.RecursoNoEncontradoException;
 import pe.cid.sgai.shared.util.CantidadUtil;
 import pe.cid.sgai.shared.util.FechaUtil;
@@ -76,6 +77,7 @@ public class AlertaService {
     public AlertaResponse marcarLeida(Long id) {
         Alerta alerta = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("alerta", id));
+        ContextoSeguridad.verificarAlmacen(alerta.getAlmacenId());
         alerta.marcarLeida();
         return aResponse(repository.save(alerta));
     }
@@ -84,6 +86,7 @@ public class AlertaService {
     public AlertaResponse resolver(Long id) {
         Alerta alerta = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("alerta", id));
+        ContextoSeguridad.verificarAlmacen(alerta.getAlmacenId());
         alerta.resolver();
         return aResponse(repository.save(alerta));
     }
