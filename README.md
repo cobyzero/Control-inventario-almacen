@@ -195,3 +195,5 @@ Cada módulo del backend sigue la misma separación interna:
 | [06 · Product backlog](docs/06-PRODUCT-BACKLOG.md) | Backlog estimado (220 puntos) y backlog por sprint |
 | [07 · Manual de usuario](docs/07-MANUAL-DE-USUARIO.md) | Operación diaria del sistema por rol |
 | [08 · WAF Cloudflare](docs/08-WAF-CLOUDFLARE.md) | Despliegue TLS de origen, Cloudflare WAF, rate limiting y restricción del origen |
+| [09 · OWASP y MFA](docs/09-OWASP-Y-MFA.md) | Matriz OWASP Top 10:2025, protección de contraseñas y alta TOTP |
+| [10 · Plan de pruebas](docs/10-PLAN-DE-PRUEBAS.md) | Pruebas funcionales e integrales, Selenium, SonarQube y ramas Git |

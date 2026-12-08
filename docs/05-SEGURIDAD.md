@@ -100,7 +100,7 @@ La configuración Nginx base incorpora cabeceras, CSP, rate limiting y reconocim
 ## 8. Operación segura
 
 - Mantener `.env` fuera del repositorio y restringir sus permisos.
-- En Docker Compose, los puertos de PostgreSQL y API se enlazan a `127.0.0.1`; la aplicación web queda disponible localmente en el puerto configurado. El despliegue Cloudflare añade el puerto TLS 8443.
+- En Docker Compose, los puertos de PostgreSQL y API se enlazan a `127.0.0.1`; la aplicación web queda disponible localmente en el puerto configurado. El despliegue Cloudflare publica HTTPS en el puerto 443 y lo dirige al puerto interno 8443.
 - No publicar PostgreSQL ni el puerto directo de API a Internet.
 - Utilizar TLS en el proxy de producción y restringir el acceso al origen a los rangos oficiales de Cloudflare.
 - Aplicar respaldos cifrados y probar restauraciones periódicamente.

@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
   pull_request:
-    branches: [main, master]
+    branches: ['**']
 
 # Solo lectura del repositorio: el flujo no publica artefactos ni escribe nada.
 permissions:
@@ -43,7 +43,7 @@ jobs:
           if-no-files-found: ignore
 
   migraciones:
-    name: Migraciones Flyway contra PostgreSQL 17
+    name: PostgreSQL, API funcional y Selenium
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -71,40 +71,53 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       # Verifica que las migraciones apliquen limpias sobre una base vacia y que
       # el esquema resultante valide contra el modelo JPA (ddl-auto: validate).
-      - name: Aplicar migraciones y validar el esquema
+      - name: Migrar y ejecutar pruebas de API y navegador
         env:
-          SPRING_PROFILES_ACTIVE: prod
+          # dev también valida el esquema. Este entorno desechable no usa Turnstile.
+          SPRING_PROFILES_ACTIVE: dev
           SGAI_DB_URL: jdbc:postgresql://localhost:5432/sgai
           SGAI_DB_USER: sgai
           SGAI_DB_PASSWORD: sgai
-          SGAI_JWT_SECRET: secreto-solo-para-integracion-continua-de-al-menos-64-caracteres-xx
+          SGAI_E2E_API: http://localhost:8080/api/v1
+          SGAI_E2E_USUARIO: admin
+          SGAI_E2E_PASSWORD: Inventario#2026
+          SGAI_LOGIN_POR_MINUTO: '60'
         run: |
           mvn -B -q package -DskipTests
-          java -jar target/*.jar > arranque.log 2>&1 &
+          export SGAI_MFA_KEY="$(openssl rand -base64 32)"
+          java -jar target/sgai.jar > arranque.log 2>&1 &
           PID=$!
-          for intento in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
-              echo "Migraciones aplicadas y esquema validado contra PostgreSQL 17."
-              kill $PID
-              exit 0
-            fi
-            if ! kill -0 $PID 2>/dev/null; then
-              echo "El backend termino durante el arranque:"; cat arranque.log; exit 1
-            fi
-            sleep 2
-          done
-          echo "Tiempo de espera agotado durante el arranque:"; cat arranque.log
-          kill $PID 2>/dev/null || true
-          exit 1
+          trap 'kill "$PID" "${WEB_PID:-$PID}" 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8080/actuator/health
+          python src/test/resources/prueba-funcional-e2e.py
+          cd ../frontend
+          npm ci
+          npm start -- --host 127.0.0.1 > ../backend/frontend.log 2>&1 &
+          WEB_PID=$!
+          curl --retry 30 --retry-all-errors --retry-delay 2 -fsS -o /dev/null http://localhost:4200/login
+          python -m pip install -r e2e/requirements.txt
+          python e2e/selenium_mfa.py
 
       - name: Publicar bitacora del arranque
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: arranque-migraciones
-          path: backend/arranque.log
+          path: |
+            backend/arranque.log
+            backend/frontend.log
           if-no-files-found: ignore
 
   frontend:

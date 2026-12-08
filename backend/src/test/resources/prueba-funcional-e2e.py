@@ -1,6 +1,6 @@
-import json, urllib.request, urllib.error, datetime, sys
+import json, urllib.request, urllib.error, datetime, os, sys
 
-BASE = "http://localhost:18080/api/v1"
+BASE = os.environ.get("SGAI_E2E_API", "http://localhost:18080/api/v1")
 TOKEN = {"v": None}
 ok = fail = 0
 

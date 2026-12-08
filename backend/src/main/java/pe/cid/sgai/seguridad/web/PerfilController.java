@@ -3,7 +3,11 @@ package pe.cid.sgai.seguridad.web;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,4 +39,26 @@ public class PerfilController {
         authService.cambiarPassword(request);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/mfa")
+    public ResponseEntity<AuthService.EstadoMfa> estadoMfa() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.estadoMfa());
+    }
+
+    @PostMapping("/mfa/iniciar")
+    public ResponseEntity<AuthService.AltaMfa> iniciarMfa(@Valid @RequestBody IniciarMfa request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(authService.iniciarMfa(request.password()));
+    }
+
+    @PostMapping("/mfa/confirmar")
+    public ResponseEntity<Void> confirmarMfa(@Valid @RequestBody ConfirmarMfa request) {
+        authService.confirmarMfa(request.password(), request.codigo());
+        return ResponseEntity.noContent().build();
+    }
+
+    public record IniciarMfa(@NotBlank @Size(max = 100) String password) {}
+
+    public record ConfirmarMfa(@NotBlank @Size(max = 100) String password,
+                               @NotBlank @Pattern(regexp = "[0-9]{6}") String codigo) {}
 }

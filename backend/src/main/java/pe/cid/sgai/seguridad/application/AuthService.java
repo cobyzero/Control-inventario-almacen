@@ -12,11 +12,14 @@ import pe.cid.sgai.seguridad.application.mapper.UsuarioMapper;
 import pe.cid.sgai.seguridad.domain.IntentoAcceso;
 import pe.cid.sgai.seguridad.domain.RefreshToken;
 import pe.cid.sgai.seguridad.domain.Usuario;
+import pe.cid.sgai.seguridad.domain.UsuarioMfa;
 import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.seguridad.infrastructure.JwtService;
+import pe.cid.sgai.seguridad.infrastructure.TotpService;
 import pe.cid.sgai.seguridad.repository.IntentoAccesoRepository;
 import pe.cid.sgai.seguridad.repository.RefreshTokenRepository;
 import pe.cid.sgai.seguridad.repository.UsuarioRepository;
+import pe.cid.sgai.seguridad.repository.UsuarioMfaRepository;
 import pe.cid.sgai.shared.audit.AuditoriaService;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
@@ -25,6 +28,8 @@ import pe.cid.sgai.shared.exception.RecursoNoEncontradoException;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Autenticacion, renovacion transparente de sesion y cambio de contrasena
@@ -45,73 +50,178 @@ public class AuthService {
     private final AuditoriaService auditoriaService;
     private final PropiedadesSgai propiedades;
     private final pe.cid.sgai.seguridad.infrastructure.CaptchaService captchaService;
+    private final UsuarioMfaRepository mfaRepository;
+    private final TotpService totp;
 
-    @Transactional
+    @Transactional(noRollbackFor = RechazoAutenticacion.class)
     public TokenResponse login(LoginRequest request) {
         captchaService.verificar(request.captchaToken(), AuditoriaService.ipActual());
         String identificador = request.usuario().trim();
-        Usuario usuario = usuarioRepository.buscarPorUsernameOEmail(identificador).orElse(null);
+        Usuario usuario = usuarioRepository.bloquearPorIdentificador(identificador)
+                .flatMap(usuarioRepository::findById).orElse(null);
 
         if (usuario == null) {
             // Respuesta identica a credenciales erroneas: no se revela si el usuario existe.
             registrarIntento(identificador, false, "USUARIO_INEXISTENTE");
-            throw new NegocioException(CodigoError.CREDENCIALES_INVALIDAS);
+            throw new RechazoAutenticacion(CodigoError.CREDENCIALES_INVALIDAS);
         }
         if (usuario.estaBloqueado()) {
             registrarIntento(identificador, false, "CUENTA_BLOQUEADA");
             long minutos = Math.max(1, Duration.between(Instant.now(), usuario.getBloqueadoHasta()).toMinutes());
-            throw new NegocioException(CodigoError.CUENTA_BLOQUEADA,
+            throw new RechazoAutenticacion(CodigoError.CUENTA_BLOQUEADA,
                     "Cuenta bloqueada. Intente nuevamente en " + minutos + " minuto(s)");
         }
         if (!usuario.isActivo()) {
             registrarIntento(identificador, false, "CUENTA_INACTIVA");
-            throw new NegocioException(CodigoError.CUENTA_INACTIVA);
+            throw new RechazoAutenticacion(CodigoError.CUENTA_INACTIVA);
         }
-        if (!passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
-            usuario.registrarIntentoFallido(propiedades.seguridad().maxIntentosFallidos(),
-                    propiedades.seguridad().bloqueoMinutos());
-            usuarioRepository.save(usuario);
-            registrarIntento(identificador, false, "PASSWORD_INCORRECTO");
-            throw new NegocioException(CodigoError.CREDENCIALES_INVALIDAS);
+        if (!passwordCorrecto(request.password(), usuario)) {
+            throw registrarFallo(usuario, "PASSWORD_INCORRECTO", CodigoError.CREDENCIALES_INVALIDAS);
         }
 
+        UsuarioMfa mfa = mfaRepository.findById(usuario.getId()).orElse(null);
+        String versionMfa = mfa == null ? null : mfa.getVersionSesion();
+        if (versionMfa != null) {
+            if (request.codigoMfa() == null || request.codigoMfa().isBlank()) {
+                throw new NegocioException(CodigoError.MFA_REQUERIDO);
+            }
+            Long paso = validarCodigo(mfa, request.codigoMfa(), Instant.now());
+            if (paso == null) {
+                throw registrarFallo(usuario, "MFA_INVALIDO", CodigoError.MFA_INVALIDO);
+            }
+            mfa.setUltimoPaso(paso);
+        }
         usuario.registrarAccesoExitoso();
         usuarioRepository.save(usuario);
         registrarIntento(usuario.getUsername(), true, null);
         auditoriaService.registrar("LOGIN", "usuario", usuario.getId(), "inicio de sesion");
-        return emitirTokens(usuario);
+        return emitirTokens(usuario, versionMfa);
     }
 
-    /**
-     * Renovacion del access token con rotacion del refresh token. El reuso de un
-     * token ya rotado revoca toda la sesion del usuario (deteccion de robo).
-     */
+    @Transactional(readOnly = true)
+    public EstadoMfa estadoMfa() {
+        return new EstadoMfa(totp.disponible(), mfaRepository.versionDe(ContextoSeguridad.idUsuarioActual()) != null);
+    }
+
+    @Transactional(noRollbackFor = RechazoAutenticacion.class)
+    public AltaMfa iniciarMfa(String password) {
+        Usuario usuario = verificarParaAlta(password);
+        UsuarioMfa mfa = mfaRepository.findById(usuario.getId()).orElseGet(() -> new UsuarioMfa(usuario.getId()));
+        verificarMfaInactivo(mfa);
+        byte[] secreto = totp.generarSecreto();
+        mfa.setSecretoCifrado(totp.cifrar(secreto, usuario.getId()));
+        mfa.setVenceEn(Instant.now().plus(Duration.ofMinutes(10)));
+        mfaRepository.save(mfa);
+        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername());
+    }
+
+    @Transactional(noRollbackFor = RechazoAutenticacion.class)
+    public void confirmarMfa(String password, String codigo) {
+        Usuario usuario = verificarParaAlta(password);
+        UsuarioMfa mfa = mfaRepository.findById(usuario.getId())
+                .orElseThrow(() -> new NegocioException(CodigoError.ESTADO_INVALIDO, "Inicie la configuracion de MFA"));
+        verificarMfaInactivo(mfa);
+        Instant ahora = Instant.now();
+        if (!mfa.getVenceEn().isAfter(ahora)) {
+            throw new NegocioException(CodigoError.ESTADO_INVALIDO, "La configuracion vencio. Iniciela nuevamente");
+        }
+        Long paso = validarCodigo(mfa, codigo, ahora);
+        if (paso == null) {
+            throw registrarFallo(usuario, "ALTA_MFA_INVALIDA", CodigoError.MFA_INVALIDO);
+        }
+        mfa.setUltimoPaso(paso);
+        mfa.setVersionSesion(UUID.randomUUID().toString());
+        usuario.registrarAccesoExitoso();
+        refreshTokenRepository.revocarTodosDe(usuario.getId());
+        auditoriaService.registrar("MFA_ACTIVADO", "usuario", usuario.getId(), "segundo factor activado");
+    }
+
+    private Usuario verificarParaAlta(String password) {
+        if (!totp.disponible()) {
+            throw new NegocioException(CodigoError.ESTADO_INVALIDO, "MFA no esta configurado en el servidor");
+        }
+        Long usuarioId = ContextoSeguridad.idUsuarioActual();
+        Usuario usuario = usuarioRepository.bloquearParaAutenticacion(usuarioId)
+                .flatMap(usuarioRepository::findById)
+                .orElseThrow(() -> new RecursoNoEncontradoException("usuario", usuarioId));
+        if (!usuario.isActivo() || usuario.estaBloqueado() || usuario.isDebeCambiarPassword()) {
+            throw new NegocioException(CodigoError.PERMISO_DENEGADO);
+        }
+        if (!passwordCorrecto(password, usuario)) {
+            throw registrarFallo(usuario, "ALTA_MFA_PASSWORD_INCORRECTO", CodigoError.CREDENCIALES_INVALIDAS);
+        }
+        return usuario;
+    }
+
+    private boolean passwordCorrecto(String password, Usuario usuario) {
+        return politicaPassword.longitudCompatible(password) && passwordEncoder.matches(password, usuario.getPasswordHash());
+    }
+
+    private void verificarMfaInactivo(UsuarioMfa mfa) {
+        if (mfa.getVersionSesion() != null) {
+            throw new NegocioException(CodigoError.ESTADO_INVALIDO, "MFA ya esta activo");
+        }
+    }
+
+    private Long validarCodigo(UsuarioMfa mfa, String codigo, Instant ahora) {
+        return totp.pasoValido(totp.descifrar(mfa.getSecretoCifrado(), mfa.getUsuarioId()),
+                codigo, ahora, mfa.getUltimoPaso());
+    }
+
+    private RechazoAutenticacion registrarFallo(Usuario usuario, String motivo, CodigoError codigo) {
+        usuario.registrarIntentoFallido(propiedades.seguridad().maxIntentosFallidos(),
+                propiedades.seguridad().bloqueoMinutos());
+        registrarIntento(usuario.getUsername(), false, motivo);
+        return new RechazoAutenticacion(codigo);
+    }
+
+    public record EstadoMfa(boolean disponible, boolean activo) {}
+
+    public record AltaMfa(String secreto, String cuenta) {}
+
+    private static final class RechazoAutenticacion extends NegocioException {
+        RechazoAutenticacion(CodigoError codigo) {
+            super(codigo);
+        }
+
+        RechazoAutenticacion(CodigoError codigo, String mensaje) {
+            super(codigo, mensaje);
+        }
+    }
+
     @Transactional(readOnly = true)
     public pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse configuracionCaptcha() {
         return new pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse(
                 captchaService.habilitado(), captchaService.siteKey());
     }
 
-    @Transactional
+    /** Rota el refresh token y persiste la revocacion ante un reuso. */
+    @Transactional(noRollbackFor = RechazoAutenticacion.class)
     public TokenResponse refrescar(String refreshToken) {
         String hash = jwtService.hashear(refreshToken);
+        refreshTokenRepository.idUsuarioDe(hash).flatMap(usuarioRepository::bloquearParaAutenticacion)
+                .orElseThrow(() -> new NegocioException(CodigoError.TOKEN_INVALIDO));
         RefreshToken almacenado = refreshTokenRepository.findByTokenHash(hash)
                 .orElseThrow(() -> new NegocioException(CodigoError.TOKEN_INVALIDO));
 
+        Usuario usuario = almacenado.getUsuario();
+        String versionMfa = mfaRepository.versionDe(usuario.getId());
+        if (!Objects.equals(almacenado.getVersionMfa(), versionMfa)) {
+            throw new NegocioException(CodigoError.TOKEN_INVALIDO);
+        }
         if (!almacenado.esVigente()) {
             refreshTokenRepository.revocarTodosDe(almacenado.getUsuario().getId());
             auditoriaService.registrar("REFRESH_REUSO", "usuario", almacenado.getUsuario().getId(),
                     "intento de reuso de refresh token revocado o expirado", false);
-            throw new NegocioException(CodigoError.TOKEN_INVALIDO);
+            throw new RechazoAutenticacion(CodigoError.TOKEN_INVALIDO);
         }
 
-        Usuario usuario = almacenado.getUsuario();
         if (!usuario.isActivo()) {
             throw new NegocioException(CodigoError.CUENTA_INACTIVA);
         }
         almacenado.setRevocado(true);
         refreshTokenRepository.save(almacenado);
-        return emitirTokens(usuario);
+        return emitirTokens(usuario, versionMfa);
     }
 
     @Transactional
@@ -132,10 +242,10 @@ public class AuthService {
             throw new NegocioException(CodigoError.VALIDACION, "La confirmacion no coincide");
         }
         Long usuarioId = ContextoSeguridad.idUsuarioActual();
-        Usuario usuario = usuarioRepository.findById(usuarioId)
+        Usuario usuario = usuarioRepository.bloquearParaAutenticacion(usuarioId).flatMap(usuarioRepository::findById)
                 .orElseThrow(() -> new RecursoNoEncontradoException("usuario", usuarioId));
 
-        if (!passwordEncoder.matches(request.passwordActual(), usuario.getPasswordHash())) {
+        if (!passwordCorrecto(request.passwordActual(), usuario)) {
             auditoriaService.registrar("CAMBIO_PASSWORD", "usuario", usuarioId,
                     "contrasena actual incorrecta", false);
             throw new NegocioException(CodigoError.CREDENCIALES_INVALIDAS,
@@ -161,12 +271,13 @@ public class AuthService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("usuario", usuarioId)));
     }
 
-    private TokenResponse emitirTokens(Usuario usuario) {
-        String accessToken = jwtService.generarAccessToken(usuario);
+    private TokenResponse emitirTokens(Usuario usuario, String versionMfa) {
+        String accessToken = jwtService.generarAccessToken(usuario, versionMfa);
         String refreshPlano = jwtService.generarRefreshToken();
         refreshTokenRepository.save(RefreshToken.builder()
                 .usuario(usuario)
                 .tokenHash(jwtService.hashear(refreshPlano))
+                .versionMfa(versionMfa)
                 .expiraEn(Instant.now().plus(Duration.ofHours(propiedades.jwt().refreshTokenHoras())))
                 .ip(AuditoriaService.ipActual())
                 .userAgent(AuditoriaService.cabecera("User-Agent"))

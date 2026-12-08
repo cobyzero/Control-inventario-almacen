@@ -9,6 +9,7 @@ import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.exception.NegocioException;
 
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +24,7 @@ import java.util.regex.Pattern;
 public class ServicioPoliticaPassword {
 
     private static final int LONGITUD_MINIMA = 10;
+    private static final int MAX_BYTES_BCRYPT = 72;
     private static final Pattern MAYUSCULA = Pattern.compile("[A-Z]");
     private static final Pattern MINUSCULA = Pattern.compile("[a-z]");
     private static final Pattern DIGITO = Pattern.compile("\\d");
@@ -40,11 +42,19 @@ public class ServicioPoliticaPassword {
             throw new NegocioException(CodigoError.PASSWORD_DEBIL,
                     "La contrasena debe tener al menos " + LONGITUD_MINIMA + " caracteres");
         }
+        if (!longitudCompatible(password)) {
+            throw new NegocioException(CodigoError.PASSWORD_DEBIL,
+                    "La contrasena debe ocupar como maximo 72 bytes en UTF-8");
+        }
         if (!MAYUSCULA.matcher(password).find() || !MINUSCULA.matcher(password).find()
                 || !DIGITO.matcher(password).find() || !SIMBOLO.matcher(password).find()) {
             throw new NegocioException(CodigoError.PASSWORD_DEBIL,
                     "La contrasena debe combinar mayusculas, minusculas, numeros y simbolos");
         }
+    }
+
+    boolean longitudCompatible(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES_BCRYPT;
     }
 
     public void validarNoReutilizada(Long usuarioId, String passwordPlano) {

@@ -35,6 +35,9 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "token_hash", nullable = false, unique = true, length = 100)
     private String tokenHash;
 
+    @Column(length = 36)
+    private String versionMfa;
+
     @Column(name = "expira_en", nullable = false)
     private Instant expiraEn;
 

@@ -13,6 +13,9 @@ public record LoginRequest(
         String password,
 
         @Size(max = 2048)
-        String captchaToken
+        String captchaToken,
+
+        @Size(max = 6)
+        String codigoMfa
 ) {
 }

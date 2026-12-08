@@ -96,6 +96,7 @@ import { TurnstileCaptchaComponent } from './turnstile-captcha.component';
             <label class="block">
               <span class="sgai-label">Usuario o correo</span>
               <input class="login-input" type="text" formControlName="usuario"
+                     (input)="requiereMfa.set(false); formulario.controls.codigoMfa.reset()"
                      autocomplete="username" autocapitalize="none" spellcheck="false"
                      placeholder="almacenero.central"
                      [attr.aria-invalid]="invalido('usuario')" />
@@ -135,6 +136,15 @@ import { TurnstileCaptchaComponent } from './turnstile-captcha.component';
                 </span>
               }
             </label>
+
+            @if (requiereMfa()) {
+              <label class="block">
+                <span class="sgai-label">Código del autenticador</span>
+                <input class="sgai-input" id="codigo-mfa" formControlName="codigoMfa"
+                       inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                       pattern="[0-9]{6}" required />
+              </label>
+            }
 
             @if (captchaEnabled()) {
               <div class="space-y-1">
@@ -351,6 +361,7 @@ export class LoginComponent implements OnInit {
   protected readonly formulario = this.fb.nonNullable.group({
     usuario: ['', [Validators.required, Validators.maxLength(150)]],
     password: ['', [Validators.required, Validators.maxLength(100)]],
+    codigoMfa: [''],
   });
 
   protected readonly enviando = signal(false);
@@ -361,6 +372,7 @@ export class LoginComponent implements OnInit {
   protected readonly captchaSiteKey = signal('');
   protected readonly captchaToken = signal<string | null>(null);
   protected readonly captchaReset = signal(0);
+  protected readonly requiereMfa = signal(false);
 
   ngOnInit(): void {
     this.auth.obtenerConfiguracionCaptcha().subscribe({
@@ -388,7 +400,7 @@ export class LoginComponent implements OnInit {
 
   protected ingresar(): void {
     this.mensajeError.set('');
-    if (this.formulario.invalid) {
+    if (this.enviando() || this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
     }
@@ -408,6 +420,7 @@ export class LoginComponent implements OnInit {
       error: (error: unknown) => {
         this.enviando.set(false);
         this.mensajeError.set(this.traducir(error));
+        this.formulario.controls.codigoMfa.reset();
         if (this.captchaEnabled()) {
           this.captchaToken.set(null);
           this.captchaReset.update(valor => valor + 1);
@@ -438,6 +451,12 @@ export class LoginComponent implements OnInit {
         return 'Demasiados intentos desde esta red. Espere un minuto.';
       case 'CREDENCIALES_INVALIDAS':
         return 'Usuario o contrasena incorrectos.';
+      case 'MFA_REQUERIDO':
+        this.requiereMfa.set(true);
+        return 'Ingrese el código de su aplicación autenticadora.';
+      case 'MFA_INVALIDO':
+        this.requiereMfa.set(true);
+        return 'Use un código nuevo de su aplicación autenticadora.';
       case 'CAPTCHA_INVALIDO':
         this.captchaToken.set(null);
         return 'No se pudo validar la verificacion. Complete nuevamente el CAPTCHA.';

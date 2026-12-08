@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * Autentica cada peticion a partir del access token. Los permisos del token se
  * publican como authorities, de modo que {@code @PreAuthorize} evalua permisos
- * granulares sin consultar la base de datos.
+ * granulares. La validacion del JWT comprueba la version de MFA de la cuenta.
  */
 @Component
 @RequiredArgsConstructor

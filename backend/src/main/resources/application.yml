@@ -69,7 +69,7 @@ sgai:
     ventana-intentos-minutos: 15
     bloqueo-minutos: 15
     historico-password: 3
-    login-por-minuto: 10
+    login-por-minuto: ${SGAI_LOGIN_POR_MINUTO:10}
   cors:
     origenes: ${SGAI_CORS_ORIGINS:http://localhost:4200}
   captcha:

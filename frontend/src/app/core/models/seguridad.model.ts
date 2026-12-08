@@ -28,6 +28,7 @@ export interface LoginRequest {
   usuario: string;
   password: string;
   captchaToken?: string | null;
+  codigoMfa?: string | null;
 }
 
 export interface CaptchaConfig {

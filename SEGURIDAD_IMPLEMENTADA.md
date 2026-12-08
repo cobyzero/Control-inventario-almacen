@@ -20,13 +20,14 @@ Esta entrega refuerza la seguridad del proyecto existente sin sustituir Spring S
 - Para Cloudflare WAF: generar un certificado Origin CA, guardarlo en `certs/` sin subirlo al repositorio, desplegar el override `docker-compose.cloudflare.yml`, activar Proxy DNS, SSL/TLS Full (strict), reglas administradas WAF y rate limiting, y restringir el puerto de origen al tráfico proveniente de Cloudflare.
 - Actualizar los rangos IP oficiales de Cloudflare con `scripts/actualizar-rangos-cloudflare.sh` antes del despliegue y cuando cambien.
 
-**El WAF perimetral no queda activo solo por incluir la configuración:** requiere completar la configuración de la cuenta Cloudflare y del firewall del servidor. La opción de refuerzo elegida en esta entrega es WAF; MFA/TOTP no se implementa en esta versión.
+El WAF perimetral requiere configurar la zona Cloudflare y el firewall del servidor. La aplicación también admite MFA por cuenta mediante TOTP desde **Mi perfil**. Consulte la [matriz OWASP y operación de MFA](docs/09-OWASP-Y-MFA.md) y el [plan de pruebas y ramas](docs/10-PLAN-DE-PRUEBAS.md).
 
-## Verificaciones realizadas en esta entrega
+## Verificaciones locales
 
-- Sintaxis YAML validada para `application.yml` y ambos archivos Docker Compose.
-- `nginx -t` satisfactorio para las configuraciones base y Cloudflare (con certificado temporal de prueba y upstream sustituido únicamente durante la validación).
-- Análisis sintáctico TypeScript satisfactorio para los archivos Angular modificados.
-- Se añadió `ContextoSeguridadTest` para verificar resolución automática de almacén único, selección obligatoria con varios almacenes, rechazo de almacén ajeno y acceso global de roles definidos.
+- `mvn -B clean verify` completó 50 pruebas.
+- Angular compiló en modo de producción y Karma completó 25 pruebas.
+- Flyway aplicó las cuatro migraciones en PostgreSQL 18 y Hibernate validó el esquema.
+- La suite funcional de API completó 73 verificaciones.
+- Selenium en Chrome verificó alta de MFA, rechazo de un código reutilizado, login con un código nuevo y restauración de sesión.
 
-No se ejecutó `mvn clean verify` ni un build/test completo de Angular: este entorno no dispone de Maven ni de `node_modules`, y no fue posible descargar dependencias externas. Ejecutar esas pruebas antes de fusionar o desplegar los cambios.
+Quedan pendientes el análisis contra una instancia de SonarQube y la aceptación de Turnstile, WAF y TLS en el dominio de destino.

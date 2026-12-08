@@ -11,6 +11,16 @@ import java.util.Optional;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
+    @Query(value = "select id from sgai.usuario where id = :id for update", nativeQuery = true)
+    Optional<Long> bloquearParaAutenticacion(Long id);
+
+    @Query(value = """
+            select id from sgai.usuario
+            where lower(username) = lower(:identificador) or lower(email) = lower(:identificador)
+            for update
+            """, nativeQuery = true)
+    Optional<Long> bloquearPorIdentificador(String identificador);
+
     Optional<Usuario> findByUsernameIgnoreCase(String username);
 
     Optional<Usuario> findByEmailIgnoreCase(String email);
