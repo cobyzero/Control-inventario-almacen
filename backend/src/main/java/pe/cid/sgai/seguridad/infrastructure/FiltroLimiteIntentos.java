@@ -38,7 +38,8 @@ public class FiltroLimiteIntentos extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        return !"/api/v1/auth/login".equals(request.getRequestURI());
+        String ruta = request.getRequestURI();
+        return !"/api/v1/auth/login".equals(ruta) && !"/api/v1/auth/login/mfa".equals(ruta);
     }
 
     @Override

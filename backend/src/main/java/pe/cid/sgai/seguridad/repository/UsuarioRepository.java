@@ -49,10 +49,14 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
                    or lower(u.email) like lower(concat('%', cast(:texto as string), '%')))
               and (:rolId is null or r.id = :rolId)
               and (:activo is null or u.activo = :activo)
+              and (:mfaActivo is null or :mfaActivo = case when exists (
+                    select 1 from UsuarioMfa m where m.usuarioId = u.id and m.ultimoPaso is not null
+                  ) then true else false end)
             """)
     Page<Usuario> buscar(@Param("texto") String texto,
                          @Param("rolId") Long rolId,
                          @Param("activo") Boolean activo,
+                         @Param("mfaActivo") Boolean mfaActivo,
                          Pageable pageable);
 
     @Query("select count(u) from Usuario u join u.roles r where r.id = :rolId")

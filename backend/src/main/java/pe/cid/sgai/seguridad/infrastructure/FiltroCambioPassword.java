@@ -23,7 +23,7 @@ import java.util.Set;
 public class FiltroCambioPassword extends OncePerRequestFilter {
 
     private static final Set<String> RUTAS_PERMITIDAS = Set.of(
-            "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+            "/api/v1/auth/login", "/api/v1/auth/login/mfa", "/api/v1/auth/refresh", "/api/v1/auth/logout",
             "/api/v1/perfil", "/api/v1/perfil/password");
 
     @Override

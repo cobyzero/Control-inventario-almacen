@@ -28,7 +28,7 @@ public enum CodigoError {
     SEGREGACION_FUNCIONES("Quien registra el documento no puede aprobarlo", HttpStatus.FORBIDDEN),
     DEMASIADAS_PETICIONES("Demasiados intentos, espere un momento", HttpStatus.TOO_MANY_REQUESTS),
     CAPTCHA_INVALIDO("No se pudo validar la verificacion de seguridad", HttpStatus.UNAUTHORIZED),
-    MFA_REQUERIDO("Ingrese el codigo de su autenticador", HttpStatus.UNAUTHORIZED),
+    MFA_DESAFIO_INVALIDO("La verificacion vencio o la cuenta esta bloqueada. Vuelva a iniciar sesion", HttpStatus.UNAUTHORIZED),
     MFA_INVALIDO("Codigo de autenticacion invalido, vencido o ya utilizado", HttpStatus.UNAUTHORIZED),
 
     STOCK_INSUFICIENTE("Stock insuficiente para la operacion", HttpStatus.CONFLICT),

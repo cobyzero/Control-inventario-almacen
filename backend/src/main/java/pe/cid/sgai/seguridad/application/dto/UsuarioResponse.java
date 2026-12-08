@@ -15,6 +15,7 @@ public record UsuarioResponse(
         String telefono,
         boolean activo,
         boolean debeCambiarPassword,
+        boolean mfaActivo,
         Instant ultimoAcceso,
         Set<String> roles,
         Set<String> permisos,

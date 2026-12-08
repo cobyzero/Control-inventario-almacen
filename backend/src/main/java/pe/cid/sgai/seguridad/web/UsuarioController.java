@@ -41,8 +41,9 @@ public class UsuarioController {
             @RequestParam(required = false) String texto,
             @RequestParam(required = false) Long rolId,
             @RequestParam(required = false) Boolean activo,
+            @RequestParam(required = false) Boolean mfaActivo,
             @PageableDefault(size = 20, sort = "apellidos") Pageable pageable) {
-        return ResponseEntity.ok(usuarioService.listar(texto, rolId, activo, pageable));
+        return ResponseEntity.ok(usuarioService.listar(texto, rolId, activo, mfaActivo, pageable));
     }
 
     @Operation(summary = "Obtiene un usuario")
@@ -87,5 +88,12 @@ public class UsuarioController {
     @PreAuthorize("hasAuthority('" + Permisos.USUARIO_ESCRIBIR + "')")
     public ResponseEntity<UsuarioResponse> desbloquear(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.desbloquear(id));
+    }
+
+    @PostMapping("/{id}/reset-mfa")
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('" + Permisos.USUARIO_ESCRIBIR + "')")
+    public ResponseEntity<Void> restablecerMfa(@PathVariable Long id) {
+        usuarioService.restablecerMfa(id);
+        return ResponseEntity.noContent().build();
     }
 }

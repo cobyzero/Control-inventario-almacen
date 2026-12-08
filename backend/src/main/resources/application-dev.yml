@@ -2,6 +2,8 @@ sgai:
   jwt:
     secret: ${SGAI_JWT_SECRET:ZGV2LXNvbG8tcGFyYS1kZXNhcnJvbGxvLWxvY2FsLXNnYWktY2lkLTIwMjYtY2xhdmUtZGUtNjQtYnl0ZXMtbWluaW1v}
 spring:
+  config:
+    import: optional:file:./.env.local[.properties],optional:file:../.env.local[.properties]
   jpa:
     show-sql: false
     properties:

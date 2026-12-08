@@ -27,3 +27,21 @@ Ejecutar sobre una base limpia y desechable para las pruebas de API y Selenium. 
 ## Flujo Git
 
 Mantenga una rama predeterminada estable y cree una rama por cambio con el prefijo `codex/`. Abra un pull request hacia la rama predeterminada, ejecute CI y revise el cambio antes de fusionar. Configure en GitHub la protección de esa rama para exigir revisión y los trabajos de CI. Etiquete las versiones liberadas con `vMAJOR.MINOR.PATCH`. La rama de este cambio es `codex/seguridad-y-pruebas`.
+
+## Evidencia y pendientes de despliegue
+
+| Requisito | Estado | Evidencia o verificación pendiente |
+| --- | --- | --- |
+| Inicio de sesión, filtrado por almacén y MFA | Verificado localmente | Login en dos pasos, alta por QR, navegador recordado siete días y revocación al restablecer MFA. Los permisos de API limitan las operaciones al almacén asignado. |
+| CAPTCHA | Verificado localmente con Turnstile | El backend rechazó el intento sin CAPTCHA y validó un token de prueba con Siteverify. Falta probar las claves del dominio definitivo. |
+| Contraseñas y política de seguridad | Implementado | Hash BCrypt para contraseñas, AES-GCM para secretos TOTP, bloqueo por intentos y cabeceras de seguridad. Consulte la [política de seguridad](05-SEGURIDAD.md). |
+| OWASP Top 10 e inyección SQL | Controles identificados | Las consultas de negocio usan parámetros. La [matriz OWASP](09-OWASP-Y-MFA.md) documenta los controles y las comprobaciones pendientes. |
+| WAF y TLS 1.2/1.3 | Preparado | Configuración de origen disponible. Falta verificar DNS, certificado, reglas WAF y los dos protocolos en el dominio real. |
+| Git, ramas y seis sprints | Parcial | Repositorio versionado y rama de cambios creada. El [plan de seis sprints](01-PLAN-DE-IMPLEMENTACION.md) existe. Quedan por evidenciar la protección remota de la rama, las revisiones y el cierre de los sprints. |
+| Pruebas unitarias e integrales | Verificado localmente | 51 pruebas Java, 25 Angular, 73 verificaciones funcionales de API y el flujo MFA de Selenium. La suite completa de API corresponde a la ejecución previa a V5. |
+| SonarQube | Preparado | Configuración de CI y reportes JaCoCo y LCOV disponibles. Falta ejecutar el análisis en el servidor y registrar el Quality Gate. |
+| OWASP ZAP | Pendiente | Tras desplegar el ambiente de pruebas, obtener el informe del [análisis pasivo baseline de ZAP](https://www.zaproxy.org/docs/docker/baseline-scan/) y revisar sus hallazgos. |
+| Auditoría y monitoreo | Parcial | La bitácora registra operaciones del sistema. Faltan alertas operativas y monitoreo centralizado. Elastic queda pendiente si se confirma que forma parte del alcance. |
+| Protección antimalware y detección de documentos | Sin implementación comprobada | Definir si se pide protección del servidor, análisis de archivos cargados o detección de contenido. |
+
+Para la aceptación, registre el commit, la URL, la fecha, el resultado y el enlace a la evidencia. Verifique HTTPS, WAF y CAPTCHA en el dominio antes de ejecutar Selenium con cuentas de prueba. Ejecute la suite de API con una base desechable, ZAP en el subdominio de pruebas y SonarQube contra el mismo commit. Registre los hallazgos y sus correcciones en el tablero del sprint.

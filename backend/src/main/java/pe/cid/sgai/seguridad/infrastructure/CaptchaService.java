@@ -6,6 +6,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
@@ -26,6 +27,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CaptchaService {
 
+    private static final String CLAVE_PRUEBA = "1x0000000000000000000000000000000AA";
+    private static final String SITEKEY_PRUEBA = "1x00000000000000000000AA";
+
     private final PropiedadesSgai propiedades;
     private final Environment environment;
     private final ObjectMapper objectMapper;
@@ -37,6 +41,10 @@ public class CaptchaService {
     @PostConstruct
     void validarConfiguracionProduccion() {
         boolean produccion = List.of(environment.getActiveProfiles()).contains("prod");
+        if (propiedades.captcha().enabled() && CLAVE_PRUEBA.equals(propiedades.captcha().secretKey())
+                && !modoPruebaLocal()) {
+            throw new IllegalStateException("La clave Turnstile de prueba requiere perfil dev y servidor en 127.0.0.1");
+        }
         if (produccion && (!propiedades.captcha().enabled()
                 || propiedades.captcha().siteKey() == null || propiedades.captcha().siteKey().isBlank()
                 || propiedades.captcha().secretKey() == null || propiedades.captcha().secretKey().isBlank())) {
@@ -81,7 +89,7 @@ public class CaptchaService {
                 throw new NegocioException(CodigoError.CAPTCHA_INVALIDO);
             }
             String hostname = json.path("hostname").asText("");
-            if (hostname.isBlank() || !hostnamePermitido(hostname)) {
+            if (!hostnamePermitido(hostname) && !(modoPruebaLocal() && "example.com".equals(hostname))) {
                 log.warn("Turnstile valido con hostname no autorizado: {}", hostname);
                 throw new NegocioException(CodigoError.CAPTCHA_INVALIDO);
             }
@@ -92,6 +100,13 @@ public class CaptchaService {
             throw new NegocioException(CodigoError.CAPTCHA_INVALIDO,
                     "No se pudo validar el CAPTCHA. Intente nuevamente.");
         }
+    }
+
+    private boolean modoPruebaLocal() {
+        return environment.acceptsProfiles(Profiles.of("dev & !prod"))
+                && "127.0.0.1".equals(environment.getProperty("server.address"))
+                && SITEKEY_PRUEBA.equals(propiedades.captcha().siteKey())
+                && CLAVE_PRUEBA.equals(propiedades.captcha().secretKey());
     }
 
     /** El hostname del token debe coincidir con un origen CORS autorizado. */

@@ -85,18 +85,22 @@ import { TurnstileCaptchaComponent } from './turnstile-captcha.component';
             </button>
           </div>
 
-          <span class="login-form-eyebrow">BIENVENIDO</span>
-          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-fg">Iniciar sesion</h2>
+          <h2 class="mt-2 text-2xl font-semibold tracking-tight text-fg">
+            {{ desafioMfa() ? 'Verificación en dos pasos' : 'Iniciar sesión' }}
+          </h2>
           <p class="mt-1.5 text-sm text-fg-muted">
-            Use su usuario institucional. Si es su primer acceso, el sistema le pedira cambiar
-            la contrasena temporal.
+            @if (desafioMfa()) {
+              Ingrese el código de seis dígitos de su aplicación autenticadora.
+            } @else {
+              Use su usuario y contraseña institucionales.
+            }
           </p>
 
           <form class="mt-7 space-y-4" [formGroup]="formulario" (ngSubmit)="ingresar()">
+            @if (!desafioMfa()) {
             <label class="block">
               <span class="sgai-label">Usuario o correo</span>
               <input class="login-input" type="text" formControlName="usuario"
-                     (input)="requiereMfa.set(false); formulario.controls.codigoMfa.reset()"
                      autocomplete="username" autocapitalize="none" spellcheck="false"
                      placeholder="almacenero.central"
                      [attr.aria-invalid]="invalido('usuario')" />
@@ -137,21 +141,24 @@ import { TurnstileCaptchaComponent } from './turnstile-captcha.component';
               }
             </label>
 
-            @if (requiereMfa()) {
-              <label class="block">
-                <span class="sgai-label">Código del autenticador</span>
-                <input class="sgai-input" id="codigo-mfa" formControlName="codigoMfa"
-                       inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-                       pattern="[0-9]{6}" required />
-              </label>
-            }
-
             @if (captchaEnabled()) {
               <div class="space-y-1">
                 <span class="sgai-label">Verificación de seguridad</span>
                 <sgai-turnstile-captcha [siteKey]="captchaSiteKey()" [resetKey]="captchaReset()"
                                         (tokenChange)="captchaToken.set($event)" />
               </div>
+            }
+            } @else {
+              <label class="block">
+                <span class="sgai-label">Código del autenticador</span>
+                <input class="login-input" id="codigo-mfa" formControlName="codigoMfa"
+                       inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+                       pattern="[0-9]{6}" required />
+              </label>
+              <label class="flex items-center gap-2 text-sm text-fg">
+                <input type="checkbox" formControlName="recordarNavegador" />
+                Recordar este navegador durante 7 días
+              </label>
             }
 
             @if (mensajeError()) {
@@ -163,8 +170,12 @@ import { TurnstileCaptchaComponent } from './turnstile-captcha.component';
 
             <ui-button variante="corporativo" tipo="submit" [bloque]="true" tamano="lg"
                        [cargando]="enviando()">
-              Ingresar
+              {{ desafioMfa() ? 'Verificar e ingresar' : 'Ingresar' }}
             </ui-button>
+            @if (desafioMfa()) {
+              <button type="button" class="text-sm underline" [disabled]="enviando()"
+                      (click)="volverAlInicio()">Volver al inicio de sesión</button>
+            }
           </form>
 
           <div class="login-security-note mt-6 flex items-start gap-2.5">
@@ -362,6 +373,7 @@ export class LoginComponent implements OnInit {
     usuario: ['', [Validators.required, Validators.maxLength(150)]],
     password: ['', [Validators.required, Validators.maxLength(100)]],
     codigoMfa: [''],
+    recordarNavegador: [false],
   });
 
   protected readonly enviando = signal(false);
@@ -372,7 +384,7 @@ export class LoginComponent implements OnInit {
   protected readonly captchaSiteKey = signal('');
   protected readonly captchaToken = signal<string | null>(null);
   protected readonly captchaReset = signal(0);
-  protected readonly requiereMfa = signal(false);
+  protected readonly desafioMfa = signal<string | null>(null);
 
   ngOnInit(): void {
     this.auth.obtenerConfiguracionCaptcha().subscribe({
@@ -400,7 +412,13 @@ export class LoginComponent implements OnInit {
 
   protected ingresar(): void {
     this.mensajeError.set('');
-    if (this.enviando() || this.formulario.invalid) {
+    if (this.enviando()) return;
+    const desafio = this.desafioMfa();
+    if (desafio) {
+      this.verificarCodigo(desafio);
+      return;
+    }
+    if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
       return;
     }
@@ -409,13 +427,18 @@ export class LoginComponent implements OnInit {
       return;
     }
     this.enviando.set(true);
-    this.auth.login({ ...this.formulario.getRawValue(), captchaToken: this.captchaToken() }).subscribe({
+    const { usuario, password } = this.formulario.getRawValue();
+    this.auth.login({ usuario, password, captchaToken: this.captchaToken() }).subscribe({
       next: (respuesta) => {
         this.enviando.set(false);
-        const destino = respuesta.usuario.debeCambiarPassword
-          ? '/perfil/cambiar-password'
-          : this.retorno();
-        void this.router.navigateByUrl(destino);
+        if ('desafioMfa' in respuesta) {
+          this.formulario.controls.password.reset();
+          this.captchaToken.set(null);
+          this.desafioMfa.set(respuesta.desafioMfa);
+          requestAnimationFrame(() => document.getElementById('codigo-mfa')?.focus());
+          return;
+        }
+        this.terminarIngreso(respuesta.usuario.debeCambiarPassword);
       },
       error: (error: unknown) => {
         this.enviando.set(false);
@@ -427,6 +450,41 @@ export class LoginComponent implements OnInit {
         }
       },
     });
+  }
+
+  private verificarCodigo(desafio: string): void {
+    const { codigoMfa, recordarNavegador } = this.formulario.getRawValue();
+    if (!/^[0-9]{6}$/.test(codigoMfa)) {
+      this.mensajeError.set('Ingrese los seis dígitos del autenticador.');
+      return;
+    }
+    this.enviando.set(true);
+    this.auth.verificarMfa(desafio, codigoMfa, recordarNavegador).subscribe({
+      next: ({ usuario }) => this.terminarIngreso(usuario.debeCambiarPassword),
+      error: (error: unknown) => {
+        this.enviando.set(false);
+        this.formulario.controls.codigoMfa.reset();
+        if (error instanceof HttpErrorResponse && error.error?.codigo === 'MFA_DESAFIO_INVALIDO') {
+          this.volverAlInicio();
+        }
+        this.mensajeError.set(this.traducir(error));
+      },
+    });
+  }
+
+  protected volverAlInicio(): void {
+    this.desafioMfa.set(null);
+    this.formulario.controls.codigoMfa.reset();
+    this.formulario.controls.recordarNavegador.reset();
+    this.captchaToken.set(null);
+    this.mensajeError.set('');
+  }
+
+  private terminarIngreso(debeCambiarPassword: boolean): void {
+    this.formulario.reset();
+    this.desafioMfa.set(null);
+    this.enviando.set(false);
+    void this.router.navigateByUrl(debeCambiarPassword ? '/perfil/cambiar-password' : this.retorno());
   }
 
   /** Vuelve a la pantalla que el usuario intentaba abrir antes de la sesion. */
@@ -451,11 +509,9 @@ export class LoginComponent implements OnInit {
         return 'Demasiados intentos desde esta red. Espere un minuto.';
       case 'CREDENCIALES_INVALIDAS':
         return 'Usuario o contrasena incorrectos.';
-      case 'MFA_REQUERIDO':
-        this.requiereMfa.set(true);
-        return 'Ingrese el código de su aplicación autenticadora.';
+      case 'MFA_DESAFIO_INVALIDO':
+        return 'La verificación venció o la cuenta está bloqueada. Vuelva a iniciar sesión.';
       case 'MFA_INVALIDO':
-        this.requiereMfa.set(true);
         return 'Use un código nuevo de su aplicación autenticadora.';
       case 'CAPTCHA_INVALIDO':
         this.captchaToken.set(null);

@@ -4,8 +4,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +20,7 @@ import pe.cid.sgai.seguridad.application.dto.LoginRequest;
 import pe.cid.sgai.seguridad.application.dto.CaptchaConfigResponse;
 import pe.cid.sgai.seguridad.application.dto.RefreshRequest;
 import pe.cid.sgai.seguridad.application.dto.TokenResponse;
+import pe.cid.sgai.seguridad.application.dto.VerificarMfaRequest;
 import pe.cid.sgai.shared.web.ApiRutas;
 
 @Tag(name = "Autenticacion", description = "Inicio de sesion, renovacion y cierre de sesion")
@@ -24,6 +29,7 @@ import pe.cid.sgai.shared.web.ApiRutas;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private static final String COOKIE_MFA = "sgai_mfa_navegador";
     private final AuthService authService;
 
     @SecurityRequirements
@@ -35,9 +41,34 @@ public class AuthController {
     @SecurityRequirements
     @Operation(summary = "Inicia sesion y entrega access y refresh token")
     @PostMapping("/login")
-    public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request,
+                                    @CookieValue(name = COOKIE_MFA, required = false) String navegador) {
+        var resultado = authService.login(request, navegador);
+        return resultado.desafioMfa() == null
+                ? ResponseEntity.ok(resultado.tokens())
+                : ResponseEntity.accepted().body(new DesafioMfa(resultado.desafioMfa()));
     }
+
+    @SecurityRequirements
+    @PostMapping("/login/mfa")
+    public ResponseEntity<TokenResponse> verificarMfa(@Valid @RequestBody VerificarMfaRequest request,
+                                                      HttpServletRequest servletRequest) {
+        var resultado = authService.verificarMfa(request);
+        var respuesta = ResponseEntity.ok();
+        if (resultado.navegador() != null) {
+            ResponseCookie cookie = ResponseCookie.from(COOKIE_MFA, resultado.navegador())
+                    .httpOnly(true)
+                    .secure(servletRequest.isSecure())
+                    .sameSite("Strict")
+                    .path(ApiRutas.AUTH + "/login")
+                    .maxAge(AuthService.VIGENCIA_NAVEGADOR_MFA)
+                    .build();
+            respuesta.header(HttpHeaders.SET_COOKIE, cookie.toString());
+        }
+        return respuesta.body(resultado.tokens());
+    }
+
+    private record DesafioMfa(String desafioMfa) {}
 
     @SecurityRequirements
     @Operation(summary = "Renueva el access token (sesion transitiva) rotando el refresh token")

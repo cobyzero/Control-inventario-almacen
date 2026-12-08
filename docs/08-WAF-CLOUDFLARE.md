@@ -14,6 +14,8 @@ El frontend queda detrás de Cloudflare. PostgreSQL y la API se mantienen enlaza
 - Firewall del proveedor o del host con acceso al puerto de origen HTTPS (443) únicamente desde los rangos oficiales de Cloudflare.
 - Claves Turnstile para el hostname real.
 
+Para el primer despliegue de pruebas, utilice una VM Linux con IP pública, acceso SSH por clave, Docker Engine con el complemento Compose y un subdominio en una zona de Cloudflare. Mantenga una base separada con datos de prueba. Anote el commit que se va a instalar y transfiera el código desde el repositorio, incluidas las migraciones más recientes. Genere los secretos del entorno en el servidor y guárdelos en el almacenamiento administrativo. [Instalación oficial de Docker en Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+
 Los rangos oficiales de Cloudflare se publican en:
 - https://www.cloudflare.com/ips-v4
 - https://www.cloudflare.com/ips-v6
@@ -39,7 +41,7 @@ Copiar `.env.example` a `.env` y reemplazar los valores de ejemplo:
 - `SGAI_CAPTCHA_SITE_KEY` y `SGAI_CAPTCHA_SECRET_KEY`: claves Turnstile del hostname del sistema.
 - `SGAI_MFA_KEY`: clave independiente de 32 bytes en Base64, generada con `openssl rand -base64 32`.
 
-Antes de habilitar el DNS público, cambie las contraseñas de todas las cuentas precargadas y desactive las cuentas de demostración que no se usarán. Realice el aprovisionamiento desde una red administrativa y habilite MFA en las cuentas privilegiadas.
+Antes de habilitar el acceso general, limite el subdominio de Cloudflare a las IP administrativas mediante una regla de acceso. Así podrá entrar con el hostname definitivo y validar Turnstile mientras aprovisiona las cuentas. Cambie las contraseñas de todas las cuentas precargadas que se conservarán, desactive las de demostración y habilite MFA en las cuentas privilegiadas. Mantenga al menos otro administrador autorizado para la recuperación de MFA. Use el puerto API definido en `API_PORT` si difiere de 8080.
 
 No reutilizar las claves de desarrollo en producción.
 
@@ -48,7 +50,10 @@ No reutilizar las claves de desarrollo en producción.
 Desde la raíz del proyecto:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --build --wait
+docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml ps
+curl -fsS http://127.0.0.1:8080/actuator/health
 ```
 
 El override:
@@ -71,7 +76,7 @@ En el panel del dominio:
 4. **Edge Certificates:** seleccionar TLS 1.2 en Minimum TLS Version y activar TLS 1.3.
 5. **WAF:** activar el Cloudflare Managed Ruleset y el conjunto de reglas OWASP disponible para el plan.
 6. **Bot protection:** activar la protección de bots disponible en el plan, vigilando falsos positivos.
-7. **Rate limiting:** crear una regla para `POST /api/v1/auth/login` con umbral inicial de 10 solicitudes por IP en 1 minuto y acción Managed Challenge o Block durante el intervalo de mitigación disponible.
+7. **Rate limiting:** crear una regla para `POST /api/v1/auth/login` y `POST /api/v1/auth/login/mfa` con umbral inicial de 10 solicitudes por IP en 1 minuto y acción Block durante el intervalo de mitigación disponible.
 8. Añadir reglas administradas para bloquear patrones de inyección, traversal, ejecución remota y solicitudes malformadas según el conjunto de reglas administradas.
 9. Revisar Security Events después de las primeras pruebas y ajustar falsos positivos sin desactivar el conjunto completo.
 10. Configurar una regla de caché que omita `/api/*`, incluido el inicio de sesión y el alta de MFA.
@@ -102,5 +107,9 @@ La restricción del firewall es esencial: si el origen acepta conexiones públic
 - Confirmar que `https://dominio/actuator` no exponga detalles internos.
 
 ## 9. Estado de implementación
+
+### Prueba de Turnstile en localhost
+
+Con el perfil `dev`, el backend puede usar la pareja pública de Turnstile para pruebas exitosas, siempre que `server.address=127.0.0.1`. En el archivo ignorado `.env.local` configure esa dirección y las variables `SGAI_CAPTCHA_ENABLED`, `SGAI_CAPTCHA_SITE_KEY` y `SGAI_CAPTCHA_SECRET_KEY`. El backend sigue consultando Siteverify y acepta el hostname de demostración `example.com` solo para esa configuración. Producción requiere las claves reales del hostname publicado. [Claves oficiales de prueba](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 
 El repositorio incluye configuración de Nginx para TLS de origen, IP real del visitante, límites locales, cabeceras y una guía de reglas Cloudflare. **El WAF perimetral solo estará activo cuando el operador complete la configuración de Cloudflare DNS, SSL/TLS, WAF, rate limiting y firewall descrita en este documento.**

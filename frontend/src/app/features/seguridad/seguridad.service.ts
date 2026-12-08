@@ -39,6 +39,10 @@ export class UsuarioAdminService {
   desbloquear(id: number): Observable<UsuarioSesion> {
     return this.api.post<UsuarioSesion>(`/usuarios/${id}/desbloquear`);
   }
+
+  restablecerMfa(id: number): Observable<void> {
+    return this.api.post<void>(`/usuarios/${id}/reset-mfa`);
+  }
 }
 
 @Injectable({ providedIn: 'root' })

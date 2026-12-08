@@ -5,6 +5,7 @@ services:
   api:
     environment:
       SGAI_MFA_KEY: ${SGAI_MFA_KEY:?defina SGAI_MFA_KEY en .env}
+      SGAI_CORS_ORIGINS: ${SGAI_CORS_ORIGINS:?defina el origen HTTPS del dominio en .env}
   web:
     ports:
       - '443:8443'

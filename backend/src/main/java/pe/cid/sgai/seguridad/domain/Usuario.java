@@ -14,6 +14,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 import pe.cid.sgai.shared.domain.BaseEntity;
 
 import java.time.Instant;
@@ -76,6 +77,9 @@ public class Usuario extends BaseEntity {
 
     @Column(name = "ultimo_acceso")
     private Instant ultimoAcceso;
+
+    @Formula("(exists (select 1 from sgai.usuario_mfa m where m.usuario_id = id and m.ultimo_paso is not null))")
+    private boolean mfaActivo;
 
     @Builder.Default
     @ManyToMany(fetch = FetchType.EAGER)

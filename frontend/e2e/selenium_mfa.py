@@ -42,7 +42,9 @@ class AutenticacionSelenium(unittest.TestCase):
         campo.send_keys(valor)
 
     def enviar(self, selector="form button[type=submit]"):
-        self.espera.until(espera.element_to_be_clickable((By.CSS_SELECTOR, selector))).click()
+        boton = self.espera.until(espera.element_to_be_clickable((By.CSS_SELECTOR, selector)))
+        self.driver.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'});", boton)
+        boton.click()
 
     def login(self, password):
         self.escribir('[formControlName="usuario"]', self.usuario)
@@ -61,6 +63,9 @@ class AutenticacionSelenium(unittest.TestCase):
         self.driver.get(f"{self.base}/perfil")
         self.escribir("#password-mfa", self.password)
         self.enviar("sgai-perfil-mfa button[type=submit]")
+        qr = self.espera.until(espera.visibility_of_element_located((By.CSS_SELECTOR, "sgai-perfil-mfa img")))
+        self.espera.until(lambda _: qr.get_property("naturalWidth") > 0)
+        self.driver.find_element(By.CSS_SELECTOR, "sgai-perfil-mfa summary").click()
         secreto = self.espera.until(espera.visibility_of_element_located((By.ID, "clave-mfa"))).text
         self.escribir("#password-mfa", self.password)
         paso_alta = int(time.time()) // 30 - 1
@@ -70,16 +75,29 @@ class AutenticacionSelenium(unittest.TestCase):
 
         self.login(self.password)
         self.espera.until(espera.visibility_of_element_located((By.ID, "codigo-mfa")))
+        self.assertFalse(self.driver.find_elements(By.CSS_SELECTOR, '[formControlName="password"]'))
         self.escribir("#codigo-mfa", generar_codigo(secreto, paso_alta))
         self.enviar()
         self.espera.until(espera.text_to_be_present_in_element(
             (By.CSS_SELECTOR, "form [role=alert]"), "código nuevo"))
         self.escribir("#codigo-mfa", generar_codigo(secreto, int(time.time()) // 30))
+        self.driver.find_element(By.CSS_SELECTOR, '[formControlName="recordarNavegador"]').click()
         self.enviar()
         self.espera.until(espera.url_contains("/dashboard"))
         self.driver.refresh()
         self.espera.until(espera.visibility_of_element_located((By.CSS_SELECTOR, "sgai-dashboard")))
         self.assertIn("/dashboard", self.driver.current_url)
+        cookies = self.driver.execute_cdp_cmd("Network.getCookies", {
+            "urls": [f"{self.base}/api/v1/auth/login"],
+        })["cookies"]
+        cookie = next(c for c in cookies if c["name"] == "sgai_mfa_navegador")
+        self.assertTrue(cookie["httpOnly"])
+        self.assertGreater(cookie["expires"] - time.time(), 6 * 86400)
+        self.driver.execute_script("localStorage.clear(); sessionStorage.clear();")
+        self.driver.get(f"{self.base}/dashboard")
+        self.espera.until(espera.url_contains("/login"))
+        self.login(self.password)
+        self.espera.until(espera.url_contains("/dashboard"))
 
 
 if __name__ == "__main__":
