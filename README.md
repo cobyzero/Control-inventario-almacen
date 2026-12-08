@@ -197,3 +197,11 @@ Cada módulo del backend sigue la misma separación interna:
 | [08 · WAF Cloudflare](docs/08-WAF-CLOUDFLARE.md) | Despliegue TLS de origen, Cloudflare WAF, rate limiting y restricción del origen |
 | [09 · OWASP y MFA](docs/09-OWASP-Y-MFA.md) | Matriz OWASP Top 10:2025, protección de contraseñas y alta TOTP |
 | [10 · Plan de pruebas](docs/10-PLAN-DE-PRUEBAS.md) | Pruebas funcionales e integrales, Selenium, SonarQube y ramas Git |
+
+### Demostración alojada sin dominio propio
+
+El archivo [render.yaml](render.yaml) configura una aplicación Docker y una base PostgreSQL de demostración en Render. Angular y Spring Boot comparten la URL HTTPS `onrender.com` asignada al servicio. La aplicación gratuita entra en reposo tras 15 minutos de inactividad y la base gratuita vence a los 30 días. Use una base nueva con datos de muestra. [Límites de Render Free](https://render.com/docs/free)
+
+Conecte el repositorio en **Render → New → Blueprint** y seleccione la rama que contiene `render.yaml`. El servicio propuesto se llama `sgai-cid-demo`. Cree un widget Turnstile para el hostname `onrender.com` del servicio e ingrese la site key y la clave secreta en el panel de Render. Si la plataforma asigna otro hostname, actualícelo en Turnstile antes de probar el login. [Blue­prints de Render](https://render.com/docs/blueprint-spec) · [Widget Turnstile](https://developers.cloudflare.com/turnstile/get-started/)
+
+Render genera la contraseña temporal de `admin` en la variable `SGAI_RENDER_ADMIN_PASSWORD`; consúltela desde las variables de entorno del servicio. En el primer acceso cambie la contraseña e inscriba MFA. Las otras cuentas con contraseñas de muestra se desactivan al iniciar. Abra `/actuator/health/readiness` para comprobar la aplicación y la base, y `/login` para verificar Turnstile. El plan de pruebas está en [docs/10-PLAN-DE-PRUEBAS.md](docs/10-PLAN-DE-PRUEBAS.md).

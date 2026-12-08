@@ -3,6 +3,8 @@ package pe.cid.sgai.seguridad.infrastructure;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -19,6 +21,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
+import pe.cid.sgai.shared.web.FrontendRender;
 
 import java.util.List;
 
@@ -42,6 +45,7 @@ public class ConfiguracionSeguridad {
     private final FiltroCambioPassword filtroCambioPassword;
     private final FiltroLimiteIntentos filtroLimiteIntentos;
     private final PropiedadesSgai propiedades;
+    private final Environment environment;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -50,12 +54,16 @@ public class ConfiguracionSeguridad {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        boolean render = environment.acceptsProfiles(Profiles.of("render"));
         return http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(req -> render && ("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()))
+                                && (FrontendRender.rutaSpa(req.getRequestURI())
+                                || FrontendRender.recurso(req.getRequestURI()))).permitAll()
                         .requestMatchers(RUTAS_PUBLICAS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
@@ -72,8 +80,16 @@ public class ConfiguracionSeguridad {
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true).maxAgeInSeconds(31536000))
                         .addHeaderWriter((req, res) -> {
-                            res.setHeader("Content-Security-Policy",
-                                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+                            String ruta = req.getRequestURI();
+                            boolean paginaRender = render && (FrontendRender.rutaSpa(ruta) || "/index.html".equals(ruta));
+                            res.setHeader("Content-Security-Policy", paginaRender
+                                    ? "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
+                                      + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                                      + "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
+                                      + "connect-src 'self' https://challenges.cloudflare.com; "
+                                      + "frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; "
+                                      + "base-uri 'self'; form-action 'self'"
+                                    : "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
                             res.setHeader("Permissions-Policy",
                                     "geolocation=(), microphone=(), camera=()");
                             res.setHeader("X-Permitted-Cross-Domain-Policies", "none");

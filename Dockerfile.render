@@ -1,0 +1,25 @@
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/angular.json frontend/tsconfig*.json frontend/.postcssrc.json ./
+COPY frontend/src ./src
+COPY frontend/public ./public
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-21 AS backend
+WORKDIR /backend
+COPY backend/pom.xml ./
+COPY backend/src ./src
+COPY --from=frontend /frontend/dist/frontend/browser ./src/main/resources/static
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+RUN addgroup -S sgai && adduser -S sgai -G sgai
+COPY --from=backend /backend/target/sgai.jar /app/sgai.jar
+COPY scripts/arrancar-render.sh /app/arrancar-render.sh
+RUN sed -i 's/\r$//' /app/arrancar-render.sh
+USER sgai
+EXPOSE 10000
+ENTRYPOINT ["sh", "/app/arrancar-render.sh"]
