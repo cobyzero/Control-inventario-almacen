@@ -53,6 +53,9 @@ public class Almacen extends BaseEntity {
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
 
+    @Column(name = "archivado", nullable = false)
+    private boolean archivado;
+
     public boolean esDespachable() {
         return activo && tipoAlmacen.esDespachable();
     }

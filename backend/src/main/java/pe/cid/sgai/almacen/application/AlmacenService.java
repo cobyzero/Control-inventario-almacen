@@ -67,7 +67,7 @@ public class AlmacenService extends BaseCrudService<Almacen, AlmacenRequest, Alm
         UsuarioAutenticado usuario = ContextoSeguridad.requerido();
         Page<Almacen> pagina;
         if (usuario.tieneVisionGlobal()) {
-            pagina = repository.findAll(pageable);
+            pagina = repository.findAllByArchivadoFalse(pageable);
         } else if (usuario.almacenIds() == null || usuario.almacenIds().isEmpty()) {
             pagina = Page.empty(pageable);
         } else {
@@ -117,6 +117,9 @@ public class AlmacenService extends BaseCrudService<Almacen, AlmacenRequest, Alm
     @Override
     protected void validarActualizacion(Almacen entidad, AlmacenRequest request) {
         ContextoSeguridad.verificarAlmacen(entidad.getId());
+        if (entidad.isArchivado()) {
+            throw new NegocioException(CodigoError.REGLA_NEGOCIO, "El almacen esta archivado");
+        }
         if (repository.existsByCodigoIgnoreCaseAndIdNot(request.codigo(), entidad.getId())) {
             throw new NegocioException(CodigoError.DUPLICADO, "El codigo de almacen ya existe");
         }
