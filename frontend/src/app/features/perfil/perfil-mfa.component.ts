@@ -25,7 +25,7 @@ const EMISOR_MFA = 'SGAI-CID';
   imports: [ReactiveFormsModule, UiButtonComponent, UiCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="mx-auto w-full" [class.max-w-4xl]="primerAcceso()"
+    <section class="mx-auto w-full" [class.max-w-2xl]="primerAcceso()"
              [class.px-4]="primerAcceso()" [class.py-10]="primerAcceso()">
       <ui-card titulo="Autenticación multifactor">
         @if (estado(); as estadoMfa) {
@@ -50,21 +50,21 @@ const EMISOR_MFA = 'SGAI-CID';
             </ol>
 
             <form [formGroup]="formulario" (ngSubmit)="guardar()">
-              <div class="grid gap-5" [class.md:grid-cols-2]="!!alta()">
+              <div class="mx-auto grid max-w-xl gap-5">
                 @if (alta(); as configuracion) {
-                  <div class="min-w-0 rounded-xl border border-border bg-surface-muted p-4 sm:p-5">
+                  <div class="min-w-0 rounded-2xl border border-border bg-surface-muted px-4 py-6 text-center sm:px-8">
                     <h2 class="font-semibold">Escanee el QR</h2>
                     <p class="mt-1 text-sm text-fg-muted">
                       Abra su aplicación autenticadora, agregue una cuenta y elija escanear un código QR.
                     </p>
                     @if (codigoQr(); as imagenQr) {
                       <img [src]="imagenQr" width="224" height="224"
-                           class="mx-auto my-4 h-auto max-w-full rounded-xl border border-border bg-white"
+                           class="mx-auto my-5 block h-auto max-w-full rounded-xl border border-border bg-white shadow-sm"
                            alt="Código QR para agregar SGAI-CID a su aplicación autenticadora" />
                     } @else if (generandoQr()) {
                       <p class="py-6 text-sm text-fg-muted" role="status">Generando código QR…</p>
                     }
-                    <details [open]="!codigoQr() && !generandoQr()" class="mt-3 text-sm">
+                    <details [open]="!codigoQr() && !generandoQr()" class="mx-auto mt-3 max-w-sm text-sm">
                       <summary class="cursor-pointer font-medium underline">Ingresar clave manualmente</summary>
                       <p class="mt-2">Agregue una cuenta basada en tiempo con el nombre {{ configuracion.cuenta }}.</p>
                       <code class="mt-2 block break-all select-all rounded-md border border-border p-2"
