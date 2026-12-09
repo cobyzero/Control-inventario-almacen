@@ -16,6 +16,7 @@ interface EstadoMfa {
 interface AltaMfa {
   secreto: string;
   cuenta: string;
+  desafio: string;
 }
 
 const EMISOR_MFA = 'SGAI-CID';
@@ -78,7 +79,7 @@ const EMISOR_MFA = 'SGAI-CID';
                     <div>
                       <h2 class="font-semibold">Verifique su autenticador</h2>
                       <p class="mt-1 text-sm text-fg-muted">
-                        Ingrese el código de la aplicación y confirme con su contraseña.
+                        Ingrese el código de seis dígitos que muestra su aplicación.
                         La configuración vence a los 10 minutos.
                       </p>
                     </div>
@@ -96,11 +97,13 @@ const EMISOR_MFA = 'SGAI-CID';
                       </p>
                     </div>
                   }
-                  <label class="block">
-                    <span class="sgai-label">Contraseña actual</span>
-                    <input id="password-mfa" class="sgai-input" formControlName="password"
-                           type="password" autocomplete="current-password" required />
-                  </label>
+                  @if (!alta()) {
+                    <label class="block">
+                      <span class="sgai-label">Contraseña actual</span>
+                      <input id="password-mfa" class="sgai-input" formControlName="password"
+                             type="password" autocomplete="current-password" required />
+                    </label>
+                  }
                   <div class="flex flex-wrap items-center gap-3">
                     <ui-button variante="corporativo" tipo="submit" [cargando]="ocupado()">
                       {{ alta() ? 'Activar autenticador' : 'Generar código QR' }}
@@ -161,8 +164,9 @@ export class PerfilMfaComponent {
     if (this.ocupado() || this.formulario.invalid) return;
     const { password, codigo } = this.formulario.getRawValue();
     this.ocupado.set(true);
-    if (this.alta()) {
-      this.api.post<void>('/perfil/mfa/confirmar', { password, codigo }).pipe(
+    const alta = this.alta();
+    if (alta) {
+      this.api.post<void>('/perfil/mfa/confirmar', { desafio: alta.desafio, codigo }).pipe(
         finalize(() => this.ocupado.set(false)),
       ).subscribe({
         next: () => {
@@ -183,6 +187,7 @@ export class PerfilMfaComponent {
       next: (alta) => {
         this.formulario.controls.codigo.addValidators([Validators.required, Validators.pattern(/^[0-9]{6}$/)]);
         this.formulario.controls.codigo.updateValueAndValidity();
+        this.formulario.controls.password.disable();
         this.alta.set(alta);
         void this.generarQr(alta);
       },
@@ -194,6 +199,7 @@ export class PerfilMfaComponent {
     this.alta.set(null);
     this.codigoQr.set(null);
     this.generandoQr.set(false);
+    this.formulario.controls.password.enable();
     this.formulario.controls.codigo.clearValidators();
     this.formulario.reset();
   }

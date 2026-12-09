@@ -238,11 +238,11 @@ class AutenticacionIT {
         var respuesta = mockMvc.perform(post("/api/v1/auth/login/mfa").secure(true)
                         .contentType(MediaType.APPLICATION_JSON).content(segundoPaso))
                 .andExpect(status().isOk())
-                .andExpect(cookie().httpOnly("sgai_mfa_navegador", true))
-                .andExpect(cookie().secure("sgai_mfa_navegador", true))
-                .andExpect(cookie().maxAge("sgai_mfa_navegador", 604800))
+                .andExpect(cookie().httpOnly("sgai_mfa_navegador_" + usuario.getId(), true))
+                .andExpect(cookie().secure("sgai_mfa_navegador_" + usuario.getId(), true))
+                .andExpect(cookie().maxAge("sgai_mfa_navegador_" + usuario.getId(), 604800))
                 .andReturn().getResponse();
-        Cookie navegador = respuesta.getCookie("sgai_mfa_navegador");
+        Cookie navegador = respuesta.getCookie("sgai_mfa_navegador_" + usuario.getId());
         String sesion = json.readTree(respuesta.getContentAsString()).path("accessToken").asText();
         mockMvc.perform(post("/api/v1/auth/login/mfa").contentType(MediaType.APPLICATION_JSON).content(segundoPaso))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("MFA_DESAFIO_INVALIDO"));

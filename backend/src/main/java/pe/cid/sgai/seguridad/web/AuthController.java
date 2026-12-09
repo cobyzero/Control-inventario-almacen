@@ -9,7 +9,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.HttpHeaders;
-import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.util.WebUtils;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +33,7 @@ public class AuthController {
 
     private static final String COOKIE_MFA = "sgai_mfa_navegador";
     private final AuthService authService;
+    private final Environment environment;
 
     @SecurityRequirements
     @GetMapping("/captcha-config")
@@ -42,8 +45,12 @@ public class AuthController {
     @Operation(summary = "Inicia sesion y entrega access y refresh token")
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request,
-                                    @CookieValue(name = COOKIE_MFA, required = false) String navegador) {
-        var resultado = authService.login(request, navegador);
+                                    HttpServletRequest servletRequest) {
+        var resultado = authService.login(request, usuarioId -> {
+            var cookie = WebUtils.getCookie(servletRequest, COOKIE_MFA + "_" + usuarioId);
+            if (cookie == null) cookie = WebUtils.getCookie(servletRequest, COOKIE_MFA);
+            return cookie == null ? null : cookie.getValue();
+        });
         return resultado.desafioMfa() == null
                 ? ResponseEntity.ok(resultado.tokens())
                 : ResponseEntity.accepted().body(new DesafioMfa(resultado.desafioMfa()));
@@ -56,10 +63,10 @@ public class AuthController {
         var resultado = authService.verificarMfa(request);
         var respuesta = ResponseEntity.ok();
         if (resultado.navegador() != null) {
-            ResponseCookie cookie = ResponseCookie.from(COOKIE_MFA, resultado.navegador())
+            ResponseCookie cookie = ResponseCookie.from(COOKIE_MFA + "_" + resultado.tokens().usuario().id(), resultado.navegador())
                     .httpOnly(true)
-                    .secure(servletRequest.isSecure())
-                    .sameSite("Strict")
+                    .secure(servletRequest.isSecure() || environment.acceptsProfiles(Profiles.of("prod")))
+                    .sameSite("Lax")
                     .path(ApiRutas.AUTH + "/login")
                     .maxAge(AuthService.VIGENCIA_NAVEGADOR_MFA)
                     .build();

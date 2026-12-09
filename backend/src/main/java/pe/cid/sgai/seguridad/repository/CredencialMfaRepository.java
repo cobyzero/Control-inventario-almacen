@@ -11,6 +11,8 @@ import java.util.Optional;
 public interface CredencialMfaRepository extends JpaRepository<CredencialMfa, String> {
     Optional<CredencialMfa> findByHashAndTipoAndExpiraEnAfter(String hash, CredencialMfa.Tipo tipo, Instant ahora);
 
+    void deleteByUsuarioIdAndTipo(Long usuarioId, CredencialMfa.Tipo tipo);
+
     @Modifying
     @Query("delete from CredencialMfa c where c.usuarioId = :usuarioId")
     void revocarDe(Long usuarioId);

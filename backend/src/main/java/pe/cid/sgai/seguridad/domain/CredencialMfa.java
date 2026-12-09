@@ -19,7 +19,7 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 public class CredencialMfa {
-    public enum Tipo { DESAFIO, NAVEGADOR }
+    public enum Tipo { DESAFIO, NAVEGADOR, ALTA }
 
     @Id
     @Column(length = 64)

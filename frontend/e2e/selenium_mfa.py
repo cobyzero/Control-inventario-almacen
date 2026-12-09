@@ -72,7 +72,7 @@ class AutenticacionSelenium(unittest.TestCase):
         self.espera.until(lambda _: qr.get_property("naturalWidth") > 0)
         self.driver.find_element(By.CSS_SELECTOR, "sgai-perfil-mfa summary").click()
         secreto = self.espera.until(espera.visibility_of_element_located((By.ID, "clave-mfa"))).text
-        self.escribir("#password-mfa", self.password)
+        self.assertFalse(self.driver.find_elements(By.ID, "password-mfa"))
         paso_alta = int(time.time()) // 30 - 1
         self.escribir("#confirmar-mfa", generar_codigo(secreto, paso_alta))
         self.enviar("sgai-perfil-mfa button[type=submit]")
@@ -95,11 +95,11 @@ class AutenticacionSelenium(unittest.TestCase):
         cookies = self.driver.execute_cdp_cmd("Network.getCookies", {
             "urls": [f"{self.base}/api/v1/auth/login"],
         })["cookies"]
-        cookie = next(c for c in cookies if c["name"] == "sgai_mfa_navegador")
+        cookie = next(c for c in cookies if c["name"].startswith("sgai_mfa_navegador_"))
         self.assertTrue(cookie["httpOnly"])
         self.assertGreater(cookie["expires"] - time.time(), 6 * 86400)
-        self.driver.execute_script("localStorage.clear(); sessionStorage.clear();")
-        self.driver.get(f"{self.base}/dashboard")
+        self.driver.find_element(By.CSS_SELECTOR, "sgai-barra-superior button[aria-expanded]").click()
+        self.driver.find_element(By.XPATH, "//button[contains(., 'Cerrar sesion')]").click()
         self.espera.until(espera.url_contains("/login"))
         self.login(self.password)
         self.espera.until(espera.url_contains("/dashboard"))

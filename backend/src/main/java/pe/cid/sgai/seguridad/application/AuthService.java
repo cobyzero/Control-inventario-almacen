@@ -63,7 +63,7 @@ public class AuthService {
     private final CredencialMfaRepository credencialesMfa;
 
     @Transactional(noRollbackFor = RechazoAutenticacion.class)
-    public InicioSesion login(LoginRequest request, String navegador) {
+    public InicioSesion login(LoginRequest request, java.util.function.LongFunction<String> navegadorPorUsuario) {
         captchaService.verificar(request.captchaToken(), AuditoriaService.ipActual());
         String identificador = request.usuario().trim();
         Usuario usuario = usuarioRepository.bloquearPorIdentificador(identificador)
@@ -91,7 +91,7 @@ public class AuthService {
         UsuarioMfa mfa = mfaRepository.findById(usuario.getId()).orElse(null);
         String versionMfa = mfa == null ? null : mfa.getVersionSesion();
         credencialesMfa.limpiarExpiradas(usuario.getId(), Instant.now());
-        if (mfaActivo(mfa) && !navegadorConfiable(usuario.getId(), navegador)) {
+        if (mfaActivo(mfa) && !navegadorConfiable(usuario.getId(), navegadorPorUsuario.apply(usuario.getId()))) {
             if (request.codigoMfa() == null || request.codigoMfa().isBlank()) {
                 String desafio = crearCredencial(usuario.getId(), CredencialMfa.Tipo.DESAFIO, VIGENCIA_DESAFIO_MFA);
                 return new InicioSesion(null, desafio);
@@ -164,19 +164,29 @@ public class AuthService {
 
     @Transactional(noRollbackFor = RechazoAutenticacion.class)
     public AltaMfa iniciarMfa(String password) {
-        Usuario usuario = verificarParaAlta(password);
+        Usuario usuario = verificarParaAlta();
+        if (!passwordCorrecto(password, usuario)) {
+            throw registrarFallo(usuario, "ALTA_MFA_PASSWORD_INCORRECTO", CodigoError.CREDENCIALES_INVALIDAS);
+        }
         UsuarioMfa mfa = mfaRepository.findById(usuario.getId()).orElseGet(() -> new UsuarioMfa(usuario.getId()));
         verificarMfaInactivo(mfa);
         byte[] secreto = totp.generarSecreto();
         mfa.setSecretoCifrado(totp.cifrar(secreto, usuario.getId()));
         mfa.setVenceEn(Instant.now().plus(Duration.ofMinutes(10)));
         mfaRepository.save(mfa);
-        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername());
+        credencialesMfa.deleteByUsuarioIdAndTipo(usuario.getId(), CredencialMfa.Tipo.ALTA);
+        String desafio = crearCredencial(usuario.getId(), CredencialMfa.Tipo.ALTA, Duration.ofMinutes(10));
+        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername(), desafio);
     }
 
     @Transactional(noRollbackFor = RechazoAutenticacion.class)
-    public void confirmarMfa(String password, String codigo) {
-        Usuario usuario = verificarParaAlta(password);
+    public void confirmarMfa(String desafio, String codigo) {
+        Usuario usuario = verificarParaAlta();
+        var autorizacion = credencialesMfa.findByHashAndTipoAndExpiraEnAfter(
+                        jwtService.hashear(desafio), CredencialMfa.Tipo.ALTA, Instant.now())
+                .filter(c -> usuario.getId().equals(c.getUsuarioId()))
+                .orElseThrow(() -> new NegocioException(CodigoError.ESTADO_INVALIDO,
+                        "La autorización venció o ya se usó. Reinicie la configuración de MFA"));
         UsuarioMfa mfa = mfaRepository.findById(usuario.getId())
                 .orElseThrow(() -> new NegocioException(CodigoError.ESTADO_INVALIDO, "Inicie la configuracion de MFA"));
         verificarMfaInactivo(mfa);
@@ -188,6 +198,7 @@ public class AuthService {
         if (paso == null) {
             throw registrarFallo(usuario, "ALTA_MFA_INVALIDA", CodigoError.MFA_INVALIDO);
         }
+        credencialesMfa.delete(autorizacion);
         mfa.setUltimoPaso(paso);
         mfa.setVersionSesion(UUID.randomUUID().toString());
         usuario.registrarAccesoExitoso();
@@ -195,7 +206,7 @@ public class AuthService {
         auditoriaService.registrar("MFA_ACTIVADO", "usuario", usuario.getId(), "segundo factor activado");
     }
 
-    private Usuario verificarParaAlta(String password) {
+    private Usuario verificarParaAlta() {
         if (!totp.disponible()) {
             throw new NegocioException(CodigoError.ESTADO_INVALIDO, "MFA no esta configurado en el servidor");
         }
@@ -205,9 +216,6 @@ public class AuthService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("usuario", usuarioId));
         if (!usuario.isActivo() || usuario.estaBloqueado() || usuario.isDebeCambiarPassword()) {
             throw new NegocioException(CodigoError.PERMISO_DENEGADO);
-        }
-        if (!passwordCorrecto(password, usuario)) {
-            throw registrarFallo(usuario, "ALTA_MFA_PASSWORD_INCORRECTO", CodigoError.CREDENCIALES_INVALIDAS);
         }
         return usuario;
     }
@@ -240,7 +248,7 @@ public class AuthService {
 
     public record EstadoMfa(boolean disponible, boolean activo) {}
 
-    public record AltaMfa(String secreto, String cuenta) {}
+    public record AltaMfa(String secreto, String cuenta, String desafio) {}
 
     public record InicioSesion(TokenResponse tokens, String desafioMfa) {}
 

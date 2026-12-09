@@ -53,12 +53,12 @@ public class PerfilController {
 
     @PostMapping("/mfa/confirmar")
     public ResponseEntity<Void> confirmarMfa(@Valid @RequestBody ConfirmarMfa request) {
-        authService.confirmarMfa(request.password(), request.codigo());
+        authService.confirmarMfa(request.desafio(), request.codigo());
         return ResponseEntity.noContent().build();
     }
 
     public record IniciarMfa(@NotBlank @Size(max = 100) String password) {}
 
-    public record ConfirmarMfa(@NotBlank @Size(max = 100) String password,
+    public record ConfirmarMfa(@NotBlank @Pattern(regexp = "[a-f0-9]{64}") String desafio,
                                @NotBlank @Pattern(regexp = "[0-9]{6}") String codigo) {}
 }
