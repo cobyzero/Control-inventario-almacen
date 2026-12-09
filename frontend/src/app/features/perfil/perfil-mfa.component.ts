@@ -25,50 +25,106 @@ const EMISOR_MFA = 'SGAI-CID';
   imports: [ReactiveFormsModule, UiButtonComponent, UiCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-card titulo="Autenticación multifactor">
-      @if (estado(); as estadoMfa) {
-        @if (estadoMfa.activo) {
-          <p>Activa. Puede recordar su navegador durante siete días al verificar su código.</p>
-        } @else if (estadoMfa.disponible) {
-          <form [formGroup]="formulario" (ngSubmit)="guardar()" class="max-w-lg space-y-3">
-            @if (alta(); as configuracion) {
-              @if (codigoQr(); as imagenQr) {
-                <p>Escanee este código con su aplicación autenticadora y confirme el alta en 10 minutos.</p>
-                <img [src]="imagenQr" width="224" height="224" class="rounded-lg bg-white"
-                     alt="Código QR para agregar SGAI-CID a su aplicación autenticadora" />
-              } @else {
-                <p>Use la clave manual para agregar su cuenta y confirme el alta en 10 minutos.</p>
+    <section class="mx-auto w-full" [class.max-w-4xl]="primerAcceso()"
+             [class.px-4]="primerAcceso()" [class.py-10]="primerAcceso()">
+      <ui-card titulo="Autenticación multifactor">
+        @if (estado(); as estadoMfa) {
+          @if (estadoMfa.activo) {
+            <p class="rounded-lg border border-border bg-surface-muted p-4">
+              <strong>Autenticador activo.</strong>
+              Puede recordar este navegador durante siete días al verificar su código.
+            </p>
+          } @else if (estadoMfa.disponible) {
+            <ol aria-label="Pasos de configuración"
+                class="mb-6 grid gap-2 text-sm font-medium sm:grid-cols-3">
+              @for (paso of pasos; track paso; let i = $index) {
+                <li class="flex items-center gap-2 rounded-lg border border-border px-3 py-2"
+                    [class.bg-surface-muted]="i <= pasoActual()"
+                    [attr.aria-current]="i === pasoActual() ? 'step' : null">
+                  <span class="grid size-6 shrink-0 place-items-center rounded-full border border-border text-xs">
+                    {{ i < pasoActual() ? '✓' : i + 1 }}
+                  </span>
+                  <span [class.font-semibold]="i === pasoActual()">{{ paso }}</span>
+                </li>
               }
-              <details [open]="!codigoQr()">
-                <summary class="cursor-pointer">Ingresar clave manualmente</summary>
-                <p class="mt-2">Agregue una cuenta basada en tiempo con el nombre {{ configuracion.cuenta }}.</p>
-                <code class="block break-all select-all" id="clave-mfa">{{ configuracion.secreto }}</code>
-              </details>
-              <label class="block">
-                <span class="sgai-label">Código de seis dígitos</span>
-                <input id="confirmar-mfa" class="sgai-input" formControlName="codigo"
-                       inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
-              </label>
-            }
-            <label class="block">
-              <span class="sgai-label">Contraseña actual</span>
-              <input id="password-mfa" class="sgai-input" formControlName="password"
-                     type="password" autocomplete="current-password" required />
-            </label>
-            <ui-button variante="corporativo" tipo="submit" [cargando]="ocupado()">
-              {{ alta() ? 'Confirmar y volver a iniciar sesión' : 'Configurar autenticador' }}
-            </ui-button>
-            @if (alta()) {
-              <button class="ml-3 underline" type="button" [disabled]="ocupado()" (click)="cancelar()">
-                Reiniciar configuración
-              </button>
-            }
-          </form>
+            </ol>
+
+            <form [formGroup]="formulario" (ngSubmit)="guardar()">
+              <div class="grid gap-5" [class.md:grid-cols-2]="!!alta()">
+                @if (alta(); as configuracion) {
+                  <div class="min-w-0 rounded-xl border border-border bg-surface-muted p-4 sm:p-5">
+                    <h2 class="font-semibold">Escanee el QR</h2>
+                    <p class="mt-1 text-sm text-fg-muted">
+                      Abra su aplicación autenticadora, agregue una cuenta y elija escanear un código QR.
+                    </p>
+                    @if (codigoQr(); as imagenQr) {
+                      <img [src]="imagenQr" width="224" height="224"
+                           class="mx-auto my-4 h-auto max-w-full rounded-xl border border-border bg-white"
+                           alt="Código QR para agregar SGAI-CID a su aplicación autenticadora" />
+                    } @else if (generandoQr()) {
+                      <p class="py-6 text-sm text-fg-muted" role="status">Generando código QR…</p>
+                    }
+                    <details [open]="!codigoQr() && !generandoQr()" class="mt-3 text-sm">
+                      <summary class="cursor-pointer font-medium underline">Ingresar clave manualmente</summary>
+                      <p class="mt-2">Agregue una cuenta basada en tiempo con el nombre {{ configuracion.cuenta }}.</p>
+                      <code class="mt-2 block break-all select-all rounded-md border border-border p-2"
+                            id="clave-mfa">{{ configuracion.secreto }}</code>
+                    </details>
+                  </div>
+                }
+
+                <div class="min-w-0 space-y-4 rounded-xl border border-border p-4 sm:p-5">
+                  @if (alta()) {
+                    <div>
+                      <h2 class="font-semibold">Verifique su autenticador</h2>
+                      <p class="mt-1 text-sm text-fg-muted">
+                        Ingrese el código de la aplicación y confirme con su contraseña.
+                        La configuración vence a los 10 minutos.
+                      </p>
+                    </div>
+                    <label class="block">
+                      <span class="sgai-label">Código de seis dígitos</span>
+                      <input id="confirmar-mfa" class="sgai-input font-mono tracking-widest"
+                             formControlName="codigo" inputmode="numeric"
+                             autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
+                    </label>
+                  } @else {
+                    <div>
+                      <h2 class="font-semibold">Confirme su contraseña</h2>
+                      <p class="mt-1 text-sm text-fg-muted">
+                        Tenga a mano su teléfono con una aplicación autenticadora para escanear el QR.
+                      </p>
+                    </div>
+                  }
+                  <label class="block">
+                    <span class="sgai-label">Contraseña actual</span>
+                    <input id="password-mfa" class="sgai-input" formControlName="password"
+                           type="password" autocomplete="current-password" required />
+                  </label>
+                  <div class="flex flex-wrap items-center gap-3">
+                    <ui-button variante="corporativo" tipo="submit" [cargando]="ocupado()">
+                      {{ alta() ? 'Activar autenticador' : 'Generar código QR' }}
+                    </ui-button>
+                    @if (alta()) {
+                      <button class="text-sm underline" type="button" [disabled]="ocupado()" (click)="cancelar()">
+                        Reiniciar configuración
+                      </button>
+                    }
+                  </div>
+                  @if (alta()) {
+                    <p class="text-xs text-fg-muted">Al activarlo, vuelva a iniciar sesión con un código nuevo.</p>
+                  }
+                </div>
+              </div>
+            </form>
+          } @else {
+            <p role="status">La configuración de MFA no está disponible. Contacte a Sistemas.</p>
+          }
         } @else {
-          <p>La configuración de MFA no está disponible. Contacte a Sistemas.</p>
+          <p class="text-sm text-fg-muted" role="status">Cargando el estado del autenticador…</p>
         }
-      }
-    </ui-card>
+      </ui-card>
+    </section>
   `,
 })
 export class PerfilMfaComponent {
@@ -76,6 +132,14 @@ export class PerfilMfaComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+
+  protected readonly primerAcceso = () => !!this.auth.usuario()?.configuracionMfaPendiente;
+  protected readonly pasos = ['Confirmar contraseña', 'Escanear QR', 'Verificar código'];
+  protected readonly generandoQr = signal(false);
+  protected pasoActual(): number {
+    if (!this.alta()) return 0;
+    return this.formulario.controls.codigo.value ? 2 : 1;
+  }
 
   protected readonly estado = signal<EstadoMfa | null>(null);
   protected readonly alta = signal<AltaMfa | null>(null);
@@ -117,6 +181,8 @@ export class PerfilMfaComponent {
       }),
     ).subscribe({
       next: (alta) => {
+        this.formulario.controls.codigo.addValidators([Validators.required, Validators.pattern(/^[0-9]{6}$/)]);
+        this.formulario.controls.codigo.updateValueAndValidity();
         this.alta.set(alta);
         void this.generarQr(alta);
       },
@@ -127,10 +193,13 @@ export class PerfilMfaComponent {
   protected cancelar(): void {
     this.alta.set(null);
     this.codigoQr.set(null);
+    this.generandoQr.set(false);
+    this.formulario.controls.codigo.clearValidators();
     this.formulario.reset();
   }
 
   private async generarQr(alta: AltaMfa): Promise<void> {
+    this.generandoQr.set(true);
     const etiqueta = `${encodeURIComponent(EMISOR_MFA)}:${encodeURIComponent(alta.cuenta)}`;
     const parametros = new URLSearchParams({
       secret: alta.secreto,
@@ -146,6 +215,8 @@ export class PerfilMfaComponent {
       }
     } catch {
       // La clave manual sigue visible si el navegador no puede generar la imagen.
+    } finally {
+      if (this.alta() === alta) this.generandoQr.set(false);
     }
   }
 }
