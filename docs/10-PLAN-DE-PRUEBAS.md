@@ -33,15 +33,59 @@ Mantenga una rama predeterminada estable y cree una rama por cambio con el prefi
 | Requisito | Estado | Evidencia o verificación pendiente |
 | --- | --- | --- |
 | Inicio de sesión, filtrado por almacén y MFA | Verificado localmente | Login en dos pasos, alta por QR, navegador recordado siete días y revocación al restablecer MFA. Los permisos de API limitan las operaciones al almacén asignado. |
-| CAPTCHA | Verificado localmente con Turnstile | El backend rechazó el intento sin CAPTCHA y validó un token de prueba con Siteverify. Falta probar las claves del dominio definitivo. |
+| CAPTCHA | Implementado; configuración pública comprobada en Railway | Pruebas HTTP del verificador: token ausente, expirado, reutilizado, hostname ajeno, JSON inválido y caída del proveedor. El análisis público confirma activación, no sustituye un desafío humano con las claves reales. |
 | Contraseñas y política de seguridad | Implementado | Hash BCrypt para contraseñas, AES-GCM para secretos TOTP, bloqueo por intentos y cabeceras de seguridad. Consulte la [política de seguridad](05-SEGURIDAD.md). |
 | OWASP Top 10 e inyección SQL | Controles identificados | Las consultas de negocio usan parámetros. La [matriz OWASP](09-OWASP-Y-MFA.md) documenta los controles y las comprobaciones pendientes. |
-| WAF y TLS 1.2/1.3 | Preparado | Configuración de origen disponible. Falta verificar DNS, certificado, reglas WAF y los dos protocolos en el dominio real. |
+| WAF y TLS 1.2/1.3 | TLS verificado; WAF pendiente | Railway negocia TLS 1.2 y TLS 1.3 con certificado válido. Turnstile no equivale a WAF. Falta dominio propio, proxy y reglas Cloudflare; el rechazo de TLS antiguos requiere comprobación separada. |
 | Git, ramas y seis sprints | Parcial | Repositorio versionado y rama de cambios creada. El [plan de seis sprints](01-PLAN-DE-IMPLEMENTACION.md) existe. Quedan por evidenciar la protección remota de la rama, las revisiones y el cierre de los sprints. |
-| Pruebas unitarias e integrales | Verificado localmente | 51 pruebas Java, 25 Angular, 73 verificaciones funcionales de API y el flujo MFA de Selenium. La suite completa de API corresponde a la ejecución previa a V5. |
-| SonarQube | Preparado | Configuración de CI y reportes JaCoCo y LCOV disponibles. Falta ejecutar el análisis en el servidor y registrar el Quality Gate. |
-| OWASP ZAP | Pendiente | Tras desplegar el ambiente de pruebas, obtener el informe del [análisis pasivo baseline de ZAP](https://www.zaproxy.org/docs/docker/baseline-scan/) y revisar sus hallazgos. |
-| Auditoría y monitoreo | Parcial | La bitácora registra operaciones del sistema. Faltan alertas operativas y monitoreo centralizado. Elastic queda pendiente si se confirma que forma parte del alcance. |
-| Protección antimalware y detección de documentos | Sin implementación comprobada | Definir si se pide protección del servidor, análisis de archivos cargados o detección de contenido. |
+| Pruebas unitarias e integrales | Verificado localmente | 63 pruebas Java, 25 Angular, 73 verificaciones funcionales de API sobre PostgreSQL 18 limpio con V6 y Selenium con frontend compilado, QR, MFA, navegador recordado y CSP. No se ejecutan escrituras de prueba en Railway. |
+| SonarQube | Ejecutado localmente; Quality Gate no aprobado | Community Build 26.11, JaCoCo y LCOV. Cero bugs pendientes tras corregir seis hallazgos. Cobertura global 22,0%, frente al umbral de 80%; permanecen dos alertas de revisión sobre CSRF y HMAC-SHA1 en TOTP y un aviso de mantenibilidad. Consulte los reportes de esta ejecución. |
+| OWASP ZAP | Verificado en Railway | ZAP 2.17.1 descubrió 33 URLs en el recorrido pasivo sin autenticar. Las dos alertas medias sobre CSP e integridad de la fuente externa desaparecieron. El reporte final contiene dos avisos informativos. |
+| Dependencias frontend | Revisadas y actualizadas | Avisos npm reducidos de 27 a 16: 15 moderados y 1 alto en herramientas de desarrollo. Cero avisos reportados con `npm audit --omit=dev`. Pendiente migración compatible de herramientas, incluido `tar` transitivo de Angular CLI. |
+| Auditoría y monitoreo | Parcial | Corregida persistencia independiente de auditoría ante rollback y confianza de IP. Script de comprobación de disponibilidad, HTTPS y seguridad disponible. No hay monitoreo continuo ni envío de alertas configurado; falta servicio externo y canal/responsable. Elastic pendiente de confirmar alcance. |
+| Protección antimalware y detección de documentos | Pendiente de definir alcance | No se encontraron endpoints de carga de archivos. Los reportes descargables no son un sistema de carga documental. Definir protección del host administrado por el proveedor o un futuro flujo de cargas antes de incorporar antivirus. |
 
 Para la aceptación, registre el commit, la URL, la fecha, el resultado y el enlace a la evidencia. Verifique HTTPS, WAF y CAPTCHA en el dominio antes de ejecutar Selenium con cuentas de prueba. Ejecute la suite de API con una base desechable, ZAP en el subdominio de pruebas y SonarQube contra el mismo commit. Registre los hallazgos y sus correcciones en el tablero del sprint.
+
+## Ejecución del 8–9 de diciembre de 2026 (America/Lima)
+
+Railway publicó el commit `1048d7f` de la rama `codex/seguridad-y-pruebas` en `https://sgai-web-production.up.railway.app`. El despliegue `fd184333-de2a-4958-9708-d26e1f61aeff` quedó en estado `SUCCESS`.
+
+El último análisis de SonarQube corresponde al commit `557a19b`. Su Quality Gate sigue pendiente por cobertura y dos alertas de revisión. Con el commit `1048d7f` se repitieron las 73 comprobaciones de API y el flujo MFA de Selenium con las fuentes locales.
+
+Tras publicar `1048d7f`, pasaron las 23 comprobaciones públicas de disponibilidad, HTTPS, TLS 1.2 y 1.3 y configuración de seguridad. Los dos archivos WOFF2 respondieron con HTTP 200. El resultado final de ZAP quedó en `reports/zap-fuentes-locales/zap.html` y `reports/zap-fuentes-locales/zap.json`. El recorrido usó el spider tradicional. El complemento de Firefox registró un aviso de inicio y no se usó en esta prueba.
+
+Cambios de seguridad:
+
+- El HTML servido por Spring usa un nonce aleatorio nuevo por respuesta, compartido con Angular mediante `ngCspNonce`. La política CSP de Railway ya no necesita `unsafe-inline` para estilos. El HTML no se almacena en caché. Las configuraciones Nginx alternativas aún requieren adaptar esta misma protección antes de utilizarlas.
+- El script de tema inicial se sirve como archivo externo. La fuente Inter (WOFF2 Latin y Latin Extended) se aloja en el proyecto con su licencia SIL OFL, sin solicitudes a Google Fonts ni estilos en línea insertados por la compilación.
+- El límite de login y la auditoría utilizan la IP resuelta por el contenedor, sin aceptar directamente `X-Forwarded-For` del cliente. En otro proveedor se debe validar la configuración de proxies confiables.
+- Ambas entradas del servicio de auditoría abren una transacción independiente; la regresión demuestra que el registro sobrevive a una reversión del negocio.
+- Se conserva la señal de interrupción al cancelarse una consulta CAPTCHA. Las navegaciones de conteo manejan sus errores.
+
+Los reportes locales están en `reports/` (ignorados por Git): `maven.log`, `angular.log`, `integrales/api-pruebas.log`, `integrales/selenium.log`, `publicacion.json`, `zap/zap.html`, `zap/zap.json`, `sonar-quality-gate.json`, `sonar-metricas.json`, `sonar-incidencias.json` y `npm-audit.json`. No subir sesiones ZAP ni credenciales a Git. Un análisis limpio cubre solo las rutas y reglas efectivamente ejecutadas.
+
+### Repetir sin GitHub
+
+Desde PowerShell en la raíz:
+
+```powershell
+# Solo lectura del despliegue, sin usuario ni contraseña.
+python scripts/verificar-publicacion.py --url https://sgai-web-production.up.railway.app
+
+# Después de compilar backend (verify y dependency:copy-dependencies) y frontend.
+# Requiere PostgreSQL local, Chrome y frontend/e2e/requirements.txt instalado.
+pwsh -File scripts/pruebas-integrales.ps1 -Publicacion
+
+# Paquete oficial portátil de ZAP previamente descargado y verificado.
+python scripts/zap-pasivo.py --url https://sgai-web-production.up.railway.app --zap-jar RUTA_AL_JAR_DE_ZAP
+
+# SONAR_HOST_URL y SONAR_TOKEN deben estar definidos en el entorno.
+pwsh -File scripts/analizar-sonar.ps1
+```
+
+El runner integral crea una base independiente en un directorio temporal, usa puertos 15439/18081 y detiene sus procesos al finalizar. No apunta a la base local de trabajo ni a Railway. El análisis SonarQube falla si el Quality Gate no aprueba o no tiene condiciones evaluadas: un resultado vacío no es evidencia de calidad.
+
+Las dos alertas criptográficas/autenticación requieren revisión documentada: la API usa tokens Bearer y refresh explícito en JSON, sin sesión autenticada por cookies; la cookie recordada no reemplaza contraseña y CAPTCHA. TOTP utiliza HMAC-SHA1 conforme al algoritmo interoperable, mientras las contraseñas usan BCrypt. Estas justificaciones no se han usado para ocultar ni cerrar automáticamente alertas de SonarQube.
+
+Fuentes de ejecución: [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/), [CSP en Angular](https://angular.dev/best-practices/security), [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/try-out-sonarqube). La verificación de despliegue de [Railway](https://docs.railway.com/deployments/healthchecks) no constituye monitoreo continuo.

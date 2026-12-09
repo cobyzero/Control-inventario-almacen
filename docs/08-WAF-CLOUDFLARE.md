@@ -2,6 +2,8 @@
 
 ## 1. Arquitectura prevista
 
+**Estado real de la demostración:** frontend y API están publicados juntos en Railway, con PostgreSQL independiente. Railway proporciona HTTPS; se comprobaron TLS 1.2 y TLS 1.3. Cloudflare se utiliza para Turnstile. El WAF de Cloudflare todavía no está activado porque falta un dominio propio y su configuración de proxy. La VM y Nginx de esta guía son una alternativa de despliegue, no un requisito para que funcione la demostración actual.
+
 Internet → Cloudflare DNS Proxy + WAF → Nginx HTTPS (Origin CA) → API Spring Boot → PostgreSQL.
 
 El frontend queda detrás de Cloudflare. PostgreSQL y la API se mantienen enlazados al loopback del host y no deben publicarse directamente.
