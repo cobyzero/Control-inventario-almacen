@@ -34,6 +34,10 @@ public class AuditoriaService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrar(String accion, String entidad, Object entidadId, String detalle, boolean exitoso) {
+        guardar(accion, entidad, entidadId, detalle, exitoso);
+    }
+
+    private void guardar(String accion, String entidad, Object entidadId, String detalle, boolean exitoso) {
         try {
             repository.save(AuditoriaLog.builder()
                     .usuario(usuarioActual())
@@ -53,7 +57,7 @@ public class AuditoriaService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrar(String accion, String entidad, Object entidadId, String detalle) {
-        registrar(accion, entidad, entidadId, detalle, true);
+        guardar(accion, entidad, entidadId, detalle, true);
     }
 
     @Transactional(readOnly = true)

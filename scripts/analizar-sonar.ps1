@@ -15,7 +15,7 @@ try {
     $gate | ConvertTo-Json -Depth 12 | Set-Content reports/sonar-quality-gate.json -Encoding utf8
     $metricas = Invoke-RestMethod "$base/api/measures/component?component=sgai-cid&metricKeys=bugs,vulnerabilities,security_hotspots,code_smells,coverage,duplicated_lines_density,ncloc" -Headers $headers
     $metricas | ConvertTo-Json -Depth 12 | Set-Content reports/sonar-metricas.json -Encoding utf8
-    $incidencias = Invoke-RestMethod "$base/api/issues/search?componentKeys=sgai-cid&types=VULNERABILITY,BUG&ps=100" -Headers $headers
+    $incidencias = Invoke-RestMethod "$base/api/issues/search?componentKeys=sgai-cid&types=VULNERABILITY,BUG&resolved=false&ps=100" -Headers $headers
     $incidencias | ConvertTo-Json -Depth 20 | Set-Content reports/sonar-incidencias.json -Encoding utf8
     Get-Content reports/sonar-scanner.log -Tail 8
     $metricas.component.measures | Format-Table metric, value
