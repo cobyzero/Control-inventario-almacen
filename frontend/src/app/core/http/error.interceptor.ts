@@ -59,6 +59,11 @@ export const errorInterceptor: HttpInterceptorFn = (peticion, siguiente) => {
       const problema = (error.error ?? {}) as ProblemDetail;
       const codigo = problema.codigo ?? '';
 
+      if (codigo === 'MFA_SETUP_REQUIRED') {
+        void router.navigate(['/perfil/configurar-mfa']);
+        return throwError(() => error);
+      }
+
       if (codigo === 'PASSWORD_CHANGE_REQUIRED') {
         notificacion.advertencia('Debe cambiar su contrasena antes de continuar');
         void router.navigate(['/perfil/cambiar-password']);

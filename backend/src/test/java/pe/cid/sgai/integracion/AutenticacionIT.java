@@ -47,7 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest(properties = {
         "SGAI_MFA_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        "sgai.seguridad.login-por-minuto=60"
+        "sgai.seguridad.login-por-minuto=60",
+        "sgai.mfa.alta-obligatoria=true"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -102,6 +103,32 @@ class AutenticacionIT {
 
     private String cuerpoLogin(String usuario, String password) {
         return "{\"usuario\":\"%s\",\"password\":\"%s\"}".formatted(usuario, password);
+    }
+
+    @Test
+    void claveTemporalExigeAltaMfaAntesDeOperar() throws Exception {
+        var usuario = usuarioRepository.findByUsernameIgnoreCase("almacenero.prueba").orElseThrow();
+        usuario.setDebeCambiarPassword(true);
+        usuarioRepository.saveAndFlush(usuario);
+        var loginTemporal = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpoLogin(usuario.getUsername(), PASSWORD)))
+                .andExpect(status().isOk()).andReturn();
+        String tokenTemporal = json.readTree(loginTemporal.getResponse().getContentAsString()).get("accessToken").asText();
+        String nueva = "OtraClave#2048";
+        mockMvc.perform(post("/api/v1/perfil/password").header("Authorization", "Bearer " + tokenTemporal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.createObjectNode().put("passwordActual", PASSWORD)
+                                .put("passwordNueva", nueva).put("confirmacion", nueva).toString()))
+                .andExpect(status().isNoContent());
+        var loginNuevo = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpoLogin(usuario.getUsername(), nueva)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuario.configuracionMfaPendiente").value(true)).andReturn();
+        String token = json.readTree(loginNuevo.getResponse().getContentAsString()).get("accessToken").asText();
+        mockMvc.perform(get("/api/v1/almacenes/autorizados").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codigo").value("MFA_SETUP_REQUIRED"));
+        mockMvc.perform(get("/api/v1/perfil/mfa").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false));
     }
 
     @Test

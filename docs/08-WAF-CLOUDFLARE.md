@@ -2,6 +2,8 @@
 
 ## 1. Arquitectura prevista
 
+Para el servicio actual de Railway, agregue un subdominio propio en **Settings → Public Networking → Custom Domain**. Registre en Cloudflare el CNAME y el TXT que Railway indique y active el proxy en el CNAME. Railway documenta el modo **Full** para esa integración. Las instrucciones **Full (strict)** de esta guía corresponden al origen Nginx de la VM. Configure Turnstile para el nuevo hostname y actualice `RENDER_EXTERNAL_HOSTNAME` al cambiar el acceso principal. Verifique el inicio de sesión y retire el dominio público directo de Railway cuando confirme que el nuevo funciona y que ninguna integración lo necesita. [Guía de dominios de Railway](https://docs.railway.com/networking/domains/working-with-domains)
+
 **Estado real de la demostración:** frontend y API están publicados juntos en Railway, con PostgreSQL independiente. Railway proporciona HTTPS; se comprobaron TLS 1.2 y TLS 1.3. Cloudflare se utiliza para Turnstile. El WAF de Cloudflare todavía no está activado porque falta un dominio propio y su configuración de proxy. La VM y Nginx de esta guía son una alternativa de despliegue, no un requisito para que funcione la demostración actual.
 
 Internet → Cloudflare DNS Proxy + WAF → Nginx HTTPS (Origin CA) → API Spring Boot → PostgreSQL.

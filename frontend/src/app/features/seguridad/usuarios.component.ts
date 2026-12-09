@@ -82,7 +82,7 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
               {{ usuario.cargo || '—' }}
             </td>
             <td class="hidden px-3 py-2.5 text-center text-xs text-fg-muted lg:table-cell">
-              {{ usuario.almacenIds.length || 'Todos' }}
+              {{ almacenesVisibles(usuario) }}
             </td>
             <td class="hidden px-3 py-2.5 text-xs text-fg-muted lg:table-cell">
               {{ usuario.ultimoAcceso | fechaSgai: 'hora' }}
@@ -274,6 +274,14 @@ export class UsuariosComponent {
       copia.has(id) ? copia.delete(id) : copia.add(id);
       return copia;
     });
+  }
+
+  protected almacenesVisibles(usuario: UsuarioSesion): number | string {
+    if (usuario.roles.some((rol) => ['ADMIN', 'JEFE_ALMACEN', 'AUDITOR'].includes(rol))) {
+      return 'Todos';
+    }
+    return usuario.almacenesOperativosAsignados ?? this.contexto.almacenes()
+      .filter((almacen) => usuario.almacenIds.includes(almacen.id)).length;
   }
 
   protected alternarAlmacen(id: number): void {

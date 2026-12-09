@@ -13,3 +13,7 @@ logging:
   level:
     root: WARN
     pe.cid.sgai: INFO
+
+sgai:
+  mfa:
+    alta-obligatoria: true

@@ -78,6 +78,13 @@ public class Usuario extends BaseEntity {
     @Column(name = "ultimo_acceso")
     private Instant ultimoAcceso;
 
+    @Column(name = "mfa_obligatorio", nullable = false)
+    private boolean mfaObligatorio;
+
+    public boolean isConfiguracionMfaPendiente() {
+        return mfaObligatorio && !mfaActivo;
+    }
+
     @Formula("(exists (select 1 from sgai.usuario_mfa m where m.usuario_id = id and m.ultimo_paso is not null))")
     private boolean mfaActivo;
 
@@ -93,6 +100,10 @@ public class Usuario extends BaseEntity {
     @CollectionTable(name = "usuario_almacen", joinColumns = @JoinColumn(name = "usuario_id"))
     @Column(name = "almacen_id", nullable = false)
     private Set<Long> almacenIds = new HashSet<>();
+
+    @Formula("(select count(*) from sgai.usuario_almacen ua join sgai.almacen a "
+            + "on a.id = ua.almacen_id where ua.usuario_id = id and a.activo = true and a.archivado = false)")
+    private long almacenesOperativosAsignados;
 
     public String nombreCompleto() {
         return (nombres + " " + apellidos).trim();

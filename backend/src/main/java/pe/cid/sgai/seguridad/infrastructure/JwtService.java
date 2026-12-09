@@ -90,6 +90,7 @@ public class JwtService {
                 .claim(CLAIM_PERMISOS, List.copyOf(usuario.codigosPermisos()))
                 .claim(CLAIM_ALMACENES, List.copyOf(usuario.getAlmacenIds()))
                 .claim(CLAIM_CAMBIO_PASSWORD, usuario.isDebeCambiarPassword())
+                .claim("configuracionMfaPendiente", usuario.isConfiguracionMfaPendiente())
                 .issuedAt(Date.from(ahora))
                 .expiration(Date.from(expira))
                 .signWith(clave, Jwts.SIG.HS512)
@@ -121,7 +122,8 @@ public class JwtService {
                     textos(claims.get(CLAIM_ROLES)),
                     textos(claims.get(CLAIM_PERMISOS)),
                     numeros(claims.get(CLAIM_ALMACENES)),
-                    Boolean.TRUE.equals(claims.get(CLAIM_CAMBIO_PASSWORD, Boolean.class)));
+                    Boolean.TRUE.equals(claims.get(CLAIM_CAMBIO_PASSWORD, Boolean.class)),
+                    Boolean.TRUE.equals(claims.get("configuracionMfaPendiente", Boolean.class)));
         } catch (ExpiredJwtException ex) {
             log.debug("Token expirado para {}", ex.getClaims().getSubject());
             return null;

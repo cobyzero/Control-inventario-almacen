@@ -11,7 +11,8 @@ export const cambioPasswordGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (!auth.debeCambiarPassword()) {
-    return true;
+    return auth.usuario()?.configuracionMfaPendiente
+      ? router.createUrlTree(['/perfil/configurar-mfa']) : true;
   }
   return router.createUrlTree(['/perfil/cambiar-password']);
 };

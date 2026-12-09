@@ -16,9 +16,11 @@ public record UsuarioResponse(
         boolean activo,
         boolean debeCambiarPassword,
         boolean mfaActivo,
+        boolean configuracionMfaPendiente,
         Instant ultimoAcceso,
         Set<String> roles,
         Set<String> permisos,
+        long almacenesOperativosAsignados,
         Set<Long> almacenIds
 ) {
 }

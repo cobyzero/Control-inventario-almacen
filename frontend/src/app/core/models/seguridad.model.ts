@@ -11,9 +11,11 @@ export interface UsuarioSesion {
   activo: boolean;
   debeCambiarPassword: boolean;
   mfaActivo?: boolean;
+  configuracionMfaPendiente?: boolean;
   ultimoAcceso?: string;
   roles: string[];
   permisos: string[];
+  almacenesOperativosAsignados?: number;
   almacenIds: number[];
 }
 

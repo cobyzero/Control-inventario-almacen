@@ -55,6 +55,9 @@ public class AuthService {
     private final AuditoriaService auditoriaService;
     private final PropiedadesSgai propiedades;
     private final pe.cid.sgai.seguridad.infrastructure.CaptchaService captchaService;
+    @org.springframework.beans.factory.annotation.Value("${sgai.mfa.alta-obligatoria:false}")
+    private boolean altaMfaObligatoria;
+
     private final UsuarioMfaRepository mfaRepository;
     private final TotpService totp;
     private final CredencialMfaRepository credencialesMfa;
@@ -320,6 +323,12 @@ public class AuthService {
 
         String nuevoHash = passwordEncoder.encode(request.passwordNueva());
         usuario.setPasswordHash(nuevoHash);
+        if (usuario.isDebeCambiarPassword() && altaMfaObligatoria) {
+            if (!totp.disponible()) {
+                throw new NegocioException(CodigoError.REGLA_NEGOCIO, "Sistemas debe habilitar MFA antes de cambiar la clave temporal");
+            }
+            usuario.setMfaObligatorio(true);
+        }
         usuario.setDebeCambiarPassword(false);
         usuarioRepository.save(usuario);
         politicaPassword.registrarEnHistorico(usuarioId, nuevoHash);

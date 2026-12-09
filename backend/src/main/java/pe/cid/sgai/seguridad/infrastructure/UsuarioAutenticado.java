@@ -15,8 +15,14 @@ public record UsuarioAutenticado(
         Set<String> roles,
         Set<String> permisos,
         Set<Long> almacenIds,
-        boolean debeCambiarPassword
+        boolean debeCambiarPassword,
+        boolean configuracionMfaPendiente
 ) implements AuthenticatedPrincipal {
+
+    public UsuarioAutenticado(Long id, String username, String nombreCompleto, Set<String> roles,
+                               Set<String> permisos, Set<Long> almacenIds, boolean debeCambiarPassword) {
+        this(id, username, nombreCompleto, roles, permisos, almacenIds, debeCambiarPassword, false);
+    }
 
     /**
      * Nombre con el que Spring Security identifica al principal. Es el valor que

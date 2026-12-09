@@ -484,7 +484,7 @@ export class LoginComponent implements OnInit {
     this.formulario.reset();
     this.desafioMfa.set(null);
     this.enviando.set(false);
-    void this.router.navigateByUrl(debeCambiarPassword ? '/perfil/cambiar-password' : this.retorno());
+    void this.router.navigateByUrl(debeCambiarPassword ? '/perfil/cambiar-password' : this.auth.usuario()?.configuracionMfaPendiente ? '/perfil/configurar-mfa' : this.retorno());
   }
 
   /** Vuelve a la pantalla que el usuario intentaba abrir antes de la sesion. */
