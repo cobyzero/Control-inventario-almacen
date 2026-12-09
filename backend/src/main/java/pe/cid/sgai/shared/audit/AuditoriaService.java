@@ -51,6 +51,7 @@ public class AuditoriaService {
         }
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void registrar(String accion, String entidad, Object entidadId, String detalle) {
         registrar(accion, entidad, entidadId, detalle, true);
     }
@@ -78,10 +79,7 @@ public class AuditoriaService {
         if (req == null) {
             return null;
         }
-        String forwarded = req.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
+        // El contenedor resuelve los proxies confiables; no confiar en cabeceras del cliente.
         return req.getRemoteAddr();
     }
 

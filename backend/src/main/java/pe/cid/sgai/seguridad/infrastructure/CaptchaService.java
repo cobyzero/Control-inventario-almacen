@@ -95,6 +95,10 @@ public class CaptchaService {
             }
         } catch (NegocioException ex) {
             throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new NegocioException(CodigoError.CAPTCHA_INVALIDO,
+                    "La validacion del CAPTCHA fue interrumpida. Intente nuevamente.");
         } catch (Exception ex) {
             log.warn("No fue posible validar Turnstile: {}", ex.getClass().getSimpleName());
             throw new NegocioException(CodigoError.CAPTCHA_INVALIDO,

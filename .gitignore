@@ -28,6 +28,10 @@ Thumbs.db
 logs/
 *.log
 coverage/
+reports/
+.scannerwork/
+.sonar/
+__pycache__/
 
 # Certificados TLS de origen y claves privadas
 certs/*.pem

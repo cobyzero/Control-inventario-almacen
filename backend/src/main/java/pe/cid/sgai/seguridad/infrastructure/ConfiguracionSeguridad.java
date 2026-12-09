@@ -22,6 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.web.FrontendRender;
+import pe.cid.sgai.shared.web.NonceCsp;
 
 import java.util.List;
 
@@ -56,6 +57,8 @@ public class ConfiguracionSeguridad {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         boolean render = environment.acceptsProfiles(Profiles.of("render"));
         return http
+                // La API exige Bearer/refresh explicito en JSON; no autentica operaciones con cookies.
+                // La cookie MFA solo se consulta despues de validar password y CAPTCHA.
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -84,7 +87,7 @@ public class ConfiguracionSeguridad {
                             boolean paginaRender = render && (FrontendRender.rutaSpa(ruta) || "/index.html".equals(ruta));
                             res.setHeader("Content-Security-Policy", paginaRender
                                     ? "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
-                                      + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                                      + "style-src 'self' 'nonce-" + NonceCsp.obtener(req) + "' https://fonts.googleapis.com; "
                                       + "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
                                       + "connect-src 'self' https://challenges.cloudflare.com; "
                                       + "frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; "

@@ -333,7 +333,7 @@ export class TomasComponent {
     }
     this.servicio.abrir(toma.id).subscribe((abierta) => {
       this.notificacion.exito('Toma iniciada', `${abierta.itemsTotales} items por contar`);
-      this.router.navigate(['/conteo/tomas', abierta.id]);
+      this.router.navigate(['/conteo/tomas', abierta.id]).catch(() => this.notificacion.error('No se pudo abrir la toma'));
     });
   }
 
@@ -355,6 +355,6 @@ export class TomasComponent {
   }
 
   protected abrirToma(toma: TomaInventario): void {
-    this.router.navigate(['/conteo/tomas', toma.id]);
+    this.router.navigate(['/conteo/tomas', toma.id]).catch(() => this.notificacion.error('No se pudo abrir la toma'));
   }
 }

@@ -114,6 +114,8 @@ public class TotpService {
 
     private byte[] codigo(byte[] secreto, long paso) {
         try {
+            // HMAC-SHA1 es el algoritmo TOTP interoperable de RFC 6238, no un hash de contrasena.
+            // Las contrasenas usan BCrypt y los secretos TOTP se almacenan con AES-GCM.
             Mac mac = Mac.getInstance("HmacSHA1");
             mac.init(new SecretKeySpec(secreto, "HmacSHA1"));
             byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(paso).array());

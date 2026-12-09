@@ -30,6 +30,7 @@ class AutenticacionSelenium(unittest.TestCase):
         opciones = Options()
         opciones.add_argument("--headless=new")
         opciones.add_argument("--window-size=1440,1000")
+        opciones.set_capability("goog:loggingPrefs", {"browser": "ALL"})
         ruta_driver = os.environ.get("SGAI_CHROMEDRIVER")
         servicio = Service(executable_path=ruta_driver) if ruta_driver else Service()
         self.driver = webdriver.Chrome(options=opciones, service=servicio)
@@ -59,6 +60,10 @@ class AutenticacionSelenium(unittest.TestCase):
             (By.CSS_SELECTOR, "form [role=alert]"), "incorrectos"))
         self.login(self.password)
         self.espera.until(espera.url_contains("/dashboard"))
+
+        violaciones = [evento["message"] for evento in self.driver.get_log("browser")
+                       if "Content Security Policy" in evento["message"] and evento["level"] == "SEVERE"]
+        self.assertEqual([], violaciones, "El navegador bloqueo recursos por CSP")
 
         self.driver.get(f"{self.base}/perfil")
         self.escribir("#password-mfa", self.password)
@@ -98,6 +103,10 @@ class AutenticacionSelenium(unittest.TestCase):
         self.espera.until(espera.url_contains("/login"))
         self.login(self.password)
         self.espera.until(espera.url_contains("/dashboard"))
+
+        violaciones = [evento["message"] for evento in self.driver.get_log("browser")
+                       if "Content Security Policy" in evento["message"] and evento["level"] == "SEVERE"]
+        self.assertEqual([], violaciones, "El navegador bloqueo recursos por CSP durante el alta MFA")
 
 
 if __name__ == "__main__":

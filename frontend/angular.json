@@ -33,6 +33,7 @@
           "configurations": {
             "production": {
               "optimization": {
+                "fonts": false,
                 "styles": { "inlineCritical": false }
               },
               "budgets": [
