@@ -205,3 +205,19 @@ El archivo [render.yaml](render.yaml) configura una aplicación Docker y una bas
 Conecte el repositorio en **Render → New → Blueprint** y seleccione la rama que contiene `render.yaml`. El servicio propuesto se llama `sgai-cid-demo`. Cree un widget Turnstile para el hostname `onrender.com` del servicio e ingrese la site key y la clave secreta en el panel de Render. Si la plataforma asigna otro hostname, actualícelo en Turnstile antes de probar el login. [Blue­prints de Render](https://render.com/docs/blueprint-spec) · [Widget Turnstile](https://developers.cloudflare.com/turnstile/get-started/)
 
 Render genera la contraseña temporal de `admin` en la variable `SGAI_RENDER_ADMIN_PASSWORD`; consúltela desde las variables de entorno del servicio. En el primer acceso cambie la contraseña e inscriba MFA. Las otras cuentas con contraseñas de muestra se desactivan al iniciar. Abra `/actuator/health/readiness` para comprobar la aplicación y la base, y `/login` para verificar Turnstile. El plan de pruebas está en [docs/10-PLAN-DE-PRUEBAS.md](docs/10-PLAN-DE-PRUEBAS.md).
+
+### Demostración en Railway desde la carpeta local
+
+Railway puede compilar el mismo Dockerfile a partir de la carpeta local con `railway up`. En el panel, cree un proyecto de pruebas con un servicio vacío para SGAI y un servicio PostgreSQL llamado `Postgres`. Genere un dominio público para el servicio web y configure `/actuator/health/readiness` como ruta de salud. Use el nombre exacto del servicio PostgreSQL en las referencias a sus variables. [Carga desde la CLI](https://docs.railway.com/cli/up) · [PostgreSQL en Railway](https://docs.railway.com/databases/postgresql)
+
+| Variable del servicio web | Valor |
+| --- | --- |
+| `RAILWAY_DOCKERFILE_PATH` | `Dockerfile.render` |
+| `SPRING_PROFILES_ACTIVE` | `prod,render` |
+| `RENDER_EXTERNAL_HOSTNAME` | El hostname generado por Railway, sin `https://` |
+| `SGAI_RENDER_DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `SGAI_DB_USER`, `SGAI_DB_PASSWORD` | `${{Postgres.PGUSER}}`, `${{Postgres.PGPASSWORD}}` |
+| `SGAI_RENDER_JWT_A`, `SGAI_RENDER_JWT_B`, `SGAI_MFA_KEY`, `SGAI_RENDER_ADMIN_PASSWORD` | Cuatro valores aleatorios independientes de 32 bytes codificados en Base64 |
+| `SGAI_CAPTCHA_SITE_KEY`, `SGAI_CAPTCHA_SECRET_KEY` | Claves de un widget Turnstile para el hostname de Railway |
+
+Inicie sesión con la CLI mediante `railway login`, vincule el proyecto con `railway link` y ejecute `railway up --service NOMBRE_DEL_SERVICIO_WEB` desde la raíz. Use una base nueva y datos de prueba. El despliegue carga el código fuente. Guarde las credenciales en el panel y mantenga los archivos de secretos fuera del contexto de carga.
