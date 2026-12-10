@@ -70,8 +70,10 @@ public class RequerimientoCompraService {
 
     @Transactional(readOnly = true)
     public RequerimientoCompra buscarEntidad(Long id) {
-        return repository.findById(id)
+        RequerimientoCompra requerimiento = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("requerimiento de compra", id));
+        ContextoSeguridad.verificarAlmacen(requerimiento.getAlmacen().getId());
+        return requerimiento;
     }
 
     @Transactional

@@ -1,0 +1,17 @@
+**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/angular.json
+!frontend/tsconfig*.json
+!frontend/.postcssrc.json
+!frontend/src/
+!frontend/src/**
+!frontend/public/
+!frontend/public/**
+!backend/
+!backend/pom.xml
+!backend/src/
+!backend/src/**
+!scripts/
+!scripts/arrancar-render.sh

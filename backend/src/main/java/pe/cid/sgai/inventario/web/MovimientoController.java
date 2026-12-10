@@ -28,6 +28,7 @@ import pe.cid.sgai.inventario.application.dto.SalidaRequest;
 import pe.cid.sgai.inventario.domain.EstadoMovimiento;
 import pe.cid.sgai.inventario.domain.TipoMovimiento;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -52,7 +53,7 @@ public class MovimientoController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(required = false) String texto,
             @PageableDefault(size = 20, sort = "fecha") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, tipo, estado, desde, hasta, texto, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), tipo, estado, desde, hasta, texto, pageable));
     }
 
     @GetMapping("/{id}")

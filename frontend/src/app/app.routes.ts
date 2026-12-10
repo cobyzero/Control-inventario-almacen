@@ -1,3 +1,6 @@
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { AuthService } from './core/auth/auth.service';
 import { Routes } from '@angular/router';
 import { autenticadoGuard } from './core/guards/autenticado.guard';
 import { cambioPasswordGuard } from './core/guards/cambio-password.guard';
@@ -12,6 +15,19 @@ export const routes: Routes = [
     path: 'login',
     title: 'Ingresar · SGAI-CID',
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
+  },
+  {
+    path: 'perfil/configurar-mfa',
+    title: 'Configurar autenticador · SGAI-CID',
+    canActivate: [autenticadoGuard, () => {
+      const auth = inject(AuthService);
+      const router = inject(Router);
+      if (auth.debeCambiarPassword()) {
+        return router.createUrlTree(['/perfil/cambiar-password']);
+      }
+      return auth.usuario()?.configuracionMfaPendiente || router.createUrlTree(['/perfil']);
+    }],
+    loadComponent: () => import('./features/perfil/perfil-mfa.component').then((m) => m.PerfilMfaComponent),
   },
   {
     path: '',
@@ -86,6 +102,13 @@ export const routes: Routes = [
         data: { permisos: ['reportes:reporte:leer'] },
         loadComponent: () =>
           import('./features/reportes/reportes.component').then((m) => m.ReportesComponent),
+      },
+      {
+        path: 'aplicaciones',
+        title: 'Aplicaciones · SGAI-CID',
+        canActivate: [cambioPasswordGuard, () => inject(AuthService).esAdministrador()
+          || inject(Router).createUrlTree(['/perfil'])],
+        loadComponent: () => import('./features/seguridad/aplicaciones.component').then((m) => m.AplicacionesComponent),
       },
       {
         path: 'auditoria',

@@ -56,20 +56,23 @@ export class LoteConsultaService {
     return this.api.post<Lote>('/lotes', cuerpo);
   }
 
-  liberar(id: number, motivo: string): Observable<Lote> {
-    return this.api.patch<Lote>(`/lotes/${id}/liberar`, { estado: 'LIBERADO', motivo });
+  liberar(id: number, motivo: string, almacenId: number | null): Observable<Lote> {
+    return this.api.patch<Lote>(`/lotes/${id}/liberar`, { estado: 'LIBERADO', motivo },
+      almacenId ? { almacenId } : undefined);
   }
 
-  cambiarEstado(id: number, cuerpo: CambioEstadoLoteRequest): Observable<Lote> {
-    return this.api.patch<Lote>(`/lotes/${id}/estado`, cuerpo);
+  cambiarEstado(id: number, cuerpo: CambioEstadoLoteRequest, almacenId: number | null): Observable<Lote> {
+    return this.api.patch<Lote>(`/lotes/${id}/estado`, cuerpo,
+      almacenId ? { almacenId } : undefined);
   }
 
-  trazabilidad(id: number): Observable<TrazabilidadLote> {
-    return this.api.get<TrazabilidadLote>(`/lotes/${id}/trazabilidad`);
+  trazabilidad(id: number, almacenId: number | null): Observable<TrazabilidadLote> {
+    return this.api.get<TrazabilidadLote>(`/lotes/${id}/trazabilidad`,
+      almacenId ? { almacenId } : undefined);
   }
 
-  liberadosDe(productoId: number): Observable<Lote[]> {
-    return this.api.get<Lote[]>(`/lotes/producto/${productoId}/liberados`);
+  liberadosDe(productoId: number, almacenId: number): Observable<Lote[]> {
+    return this.api.get<Lote[]>(`/lotes/producto/${productoId}/liberados`, { almacenId });
   }
 }
 

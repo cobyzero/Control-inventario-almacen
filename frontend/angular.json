@@ -2,7 +2,8 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    "analytics": "204229fc-a75c-4c46-8f95-e9e9ab5cb836"
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -31,6 +32,10 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "fonts": false,
+                "styles": { "inlineCritical": false }
+              },
               "budgets": [
                 {
                   "type": "initial",

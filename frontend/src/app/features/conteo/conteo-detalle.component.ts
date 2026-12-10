@@ -287,7 +287,7 @@ export class ConteoDetalleComponent {
   }
 
   protected volver(): void {
-    this.router.navigate(['/conteo/tomas']);
+    this.router.navigate(['/conteo/tomas']).catch(() => this.notificacion.error('No se pudo abrir la lista de tomas'));
   }
 
   private cargar(id: number): void {

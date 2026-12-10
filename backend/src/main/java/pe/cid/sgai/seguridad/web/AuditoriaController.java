@@ -30,7 +30,7 @@ public class AuditoriaController {
 
     @Operation(summary = "Consulta la pista de auditoria con filtros")
     @GetMapping
-    @PreAuthorize("hasAuthority('" + Permisos.AUDITORIA_LEER + "')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'AUDITOR') and hasAuthority('" + Permisos.AUDITORIA_LEER + "')")
     public ResponseEntity<PageResponse<AuditoriaLog>> buscar(
             @RequestParam(required = false) String usuario,
             @RequestParam(required = false) String entidad,
@@ -45,7 +45,7 @@ public class AuditoriaController {
 
     @Operation(summary = "Historial de auditoria de una entidad concreta")
     @GetMapping("/{entidad}/{entidadId}")
-    @PreAuthorize("hasAuthority('" + Permisos.AUDITORIA_LEER + "')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'AUDITOR') and hasAuthority('" + Permisos.AUDITORIA_LEER + "')")
     public ResponseEntity<List<AuditoriaLog>> historial(@org.springframework.web.bind.annotation.PathVariable String entidad,
                                                         @org.springframework.web.bind.annotation.PathVariable String entidadId) {
         return ResponseEntity.ok(auditoriaService.historialDe(entidad, entidadId));

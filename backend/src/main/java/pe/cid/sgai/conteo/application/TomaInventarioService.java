@@ -70,8 +70,10 @@ public class TomaInventarioService {
 
     @Transactional(readOnly = true)
     public TomaInventario buscarEntidad(Long id) {
-        return repository.findById(id)
+        TomaInventario toma = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("toma de inventario", id));
+        ContextoSeguridad.verificarAlmacen(toma.getAlmacen().getId());
+        return toma;
     }
 
     @Transactional

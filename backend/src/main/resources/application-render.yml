@@ -1,0 +1,28 @@
+server:
+  port: ${PORT:10000}
+spring:
+  datasource:
+    url: ${SGAI_RENDER_JDBC_URL}
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+sgai:
+  jwt:
+    secret: ${SGAI_RENDER_JWT_A}${SGAI_RENDER_JWT_B}
+  cors:
+    origenes: https://${RENDER_EXTERNAL_HOSTNAME}
+  captcha:
+    enabled: true

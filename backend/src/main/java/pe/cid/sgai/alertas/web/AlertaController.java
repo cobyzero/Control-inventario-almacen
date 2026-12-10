@@ -21,6 +21,7 @@ import pe.cid.sgai.alertas.domain.EstadoAlerta;
 import pe.cid.sgai.alertas.domain.SeveridadAlerta;
 import pe.cid.sgai.alertas.domain.TipoAlerta;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -40,7 +41,7 @@ public class AlertaController {
             @RequestParam(required = false) EstadoAlerta estado,
             @RequestParam(required = false) Long almacenId,
             @PageableDefault(size = 25, sort = "fechaGeneracion") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(tipo, severidad, estado, almacenId, pageable));
+        return ResponseEntity.ok(service.buscar(tipo, severidad, estado, ContextoSeguridad.resolverAlmacen(almacenId), pageable));
     }
 
     @Operation(summary = "Contadores de alertas para la campana de notificaciones")
@@ -48,7 +49,7 @@ public class AlertaController {
     @PreAuthorize("hasAuthority('" + Permisos.ALERTA_LEER + "')")
     public ResponseEntity<ResumenAlertasResponse> resumen(
             @RequestParam(required = false) Long almacenId) {
-        return ResponseEntity.ok(service.resumen(almacenId));
+        return ResponseEntity.ok(service.resumen(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 
     @PatchMapping("/{id}/leida")
@@ -65,11 +66,11 @@ public class AlertaController {
 
     @Operation(summary = "Recalcula las alertas de vencimiento y reposicion bajo demanda")
     @PostMapping("/recalcular")
-    @PreAuthorize("hasAuthority('" + Permisos.ALERTA_LEER + "')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ResumenAlertasResponse> recalcular(
             @RequestParam(required = false) Long almacenId) {
         service.evaluarVencimientos();
         service.evaluarReposicionGlobal();
-        return ResponseEntity.ok(service.resumen(almacenId));
+        return ResponseEntity.ok(service.resumen(ContextoSeguridad.resolverAlmacen(almacenId)));
     }
 }

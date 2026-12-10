@@ -1,6 +1,6 @@
-import json, urllib.request, urllib.error, datetime, sys
+import json, urllib.request, urllib.error, datetime, os, sys
 
-BASE = "http://localhost:18080/api/v1"
+BASE = os.environ.get("SGAI_E2E_API", "http://localhost:18080/api/v1")
 TOKEN = {"v": None}
 ok = fail = 0
 
@@ -44,7 +44,8 @@ def login(usuario, password):
         TOKEN["v"] = d["accessToken"]
     return st, d
 
-hoy = datetime.date.today()
+# Lima usa UTC-5 sin horario de verano para las fechas actuales de esta prueba.
+hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))).date()
 f = lambda dias: (hoy + datetime.timedelta(days=dias)).isoformat()
 
 print("\n=== 1. SEGURIDAD ===")

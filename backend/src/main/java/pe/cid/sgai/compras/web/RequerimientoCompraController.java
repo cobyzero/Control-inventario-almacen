@@ -22,6 +22,7 @@ import pe.cid.sgai.compras.application.dto.RequerimientoResponse;
 import pe.cid.sgai.compras.application.dto.SugerenciaReposicionResponse;
 import pe.cid.sgai.compras.domain.EstadoRequerimiento;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -39,6 +40,7 @@ public class RequerimientoCompraController {
     @GetMapping("/sugerencia/{almacenId}")
     @PreAuthorize("hasAuthority('" + Permisos.REQUERIMIENTO_LEER + "')")
     public ResponseEntity<List<SugerenciaReposicionResponse>> sugerencia(@PathVariable Long almacenId) {
+        ContextoSeguridad.verificarAlmacen(almacenId);
         return ResponseEntity.ok(service.sugerirReposicion(almacenId));
     }
 
@@ -48,7 +50,7 @@ public class RequerimientoCompraController {
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) EstadoRequerimiento estado,
             @PageableDefault(size = 20, sort = "fecha") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, estado, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), estado, pageable));
     }
 
     @GetMapping("/{id}")

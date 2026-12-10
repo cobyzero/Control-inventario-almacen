@@ -123,7 +123,7 @@ export class CambiarPasswordComponent {
       next: () => {
         this.enviando.set(false);
         this.notificacion.exito('Contrasena actualizada',
-          'Vuelva a ingresar con su nueva contrasena.');
+          'Ingrese con su nueva contraseña para continuar con la configuración del autenticador si está pendiente.');
         void this.router.navigate(['/login']);
       },
       error: () => this.enviando.set(false),

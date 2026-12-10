@@ -10,9 +10,12 @@ export interface UsuarioSesion {
   telefono?: string;
   activo: boolean;
   debeCambiarPassword: boolean;
+  mfaActivo?: boolean;
+  configuracionMfaPendiente?: boolean;
   ultimoAcceso?: string;
   roles: string[];
   permisos: string[];
+  almacenesOperativosAsignados?: number;
   almacenIds: number[];
 }
 
@@ -27,6 +30,17 @@ export interface TokenResponse {
 export interface LoginRequest {
   usuario: string;
   password: string;
+  captchaToken?: string | null;
+  codigoMfa?: string | null;
+}
+
+export interface DesafioMfa {
+  desafioMfa: string;
+}
+
+export interface CaptchaConfig {
+  enabled: boolean;
+  siteKey: string | null;
 }
 
 export interface CambiarPasswordRequest {

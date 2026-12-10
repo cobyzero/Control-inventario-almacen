@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AuthService } from '../../core/auth/auth.service';
 import { Opcion } from '../../core/models/api.model';
 import { Rol, UsuarioRequest, UsuarioSesion } from '../../core/models/seguridad.model';
 import { AlmacenContextoService } from '../../core/services/almacen-contexto.service';
@@ -45,7 +46,7 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
     </ui-page-header>
 
     <ui-card [sinRelleno]="true">
-      <div class="grid gap-3 border-b border-border px-4 py-3 sm:grid-cols-3">
+      <div class="grid gap-3 border-b border-border px-4 py-3 sm:grid-cols-4">
         <input class="sgai-input sm:col-span-2" type="search"
                placeholder="Nombre, usuario o correo..."
                (input)="lista.filtrar({ texto: $any($event.target).value || null })" />
@@ -53,6 +54,12 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
           <option value="">Activos e inactivos</option>
           <option value="true">Solo activos</option>
           <option value="false">Solo inactivos</option>
+        </select>
+        <select class="sgai-input" aria-label="Filtrar por autenticador"
+                (change)="lista.filtrar({ mfaActivo: $any($event.target).value || null })">
+          <option value="">Cualquier estado de MFA</option>
+          <option value="true">MFA configurado</option>
+          <option value="false">MFA sin configurar</option>
         </select>
       </div>
 
@@ -75,7 +82,7 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
               {{ usuario.cargo || '—' }}
             </td>
             <td class="hidden px-3 py-2.5 text-center text-xs text-fg-muted lg:table-cell">
-              {{ usuario.almacenIds.length || 'Todos' }}
+              {{ almacenesVisibles(usuario) }}
             </td>
             <td class="hidden px-3 py-2.5 text-xs text-fg-muted lg:table-cell">
               {{ usuario.ultimoAcceso | fechaSgai: 'hora' }}
@@ -90,6 +97,11 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
                 }
               </div>
             </td>
+            <td class="px-3 py-2.5 text-center">
+              <ui-badge [tono]="usuario.mfaActivo ? 'exito' : 'neutral'">
+                {{ usuario.mfaActivo ? 'Configurado' : 'Sin configurar' }}
+              </ui-badge>
+            </td>
             <td class="px-3 py-2.5 text-right">
               <span *hasPermiso="'seguridad:usuario:escribir'">
                 <button type="button" class="rounded-lg px-2 py-1 text-xs font-medium text-fg-muted
@@ -98,6 +110,10 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
                 <button type="button" class="rounded-lg px-2 py-1 text-xs font-medium text-brand-700
                                hover:bg-surface-muted dark:text-brand-300"
                         (click)="resetear(usuario)">Resetear clave</button>
+                @if (usuario.mfaActivo && auth.esAdministrador() && auth.usuario()?.id !== usuario.id) {
+                  <button type="button" class="rounded-lg px-2 py-1 text-xs font-medium text-danger hover:bg-surface-muted"
+                          (click)="restablecerMfa(usuario)">Restablecer MFA</button>
+                }
                 <button type="button"
                         class="rounded-lg px-2 py-1 text-xs font-medium hover:bg-surface-muted"
                         [class.text-danger]="usuario.activo" [class.text-success]="!usuario.activo"
@@ -205,6 +221,7 @@ import { RolAdminService, UsuarioAdminService } from './seguridad.service';
   `,
 })
 export class UsuariosComponent {
+  protected readonly auth = inject(AuthService);
   protected readonly contexto = inject(AlmacenContextoService);
   private readonly servicio = inject(UsuarioAdminService);
   private readonly rolServicio = inject(RolAdminService);
@@ -219,6 +236,7 @@ export class UsuariosComponent {
     { clave: 'almacenes', titulo: 'Almacenes', alineacion: 'centro', ocultarEn: 'tablet' },
     { clave: 'acceso', titulo: 'Ultimo acceso', ocultarEn: 'tablet' },
     { clave: 'estado', titulo: 'Estado', alineacion: 'centro' },
+    { clave: 'mfa', titulo: 'MFA', alineacion: 'centro' },
     { clave: 'acciones', titulo: '', alineacion: 'der' },
   ];
 
@@ -256,6 +274,14 @@ export class UsuariosComponent {
       copia.has(id) ? copia.delete(id) : copia.add(id);
       return copia;
     });
+  }
+
+  protected almacenesVisibles(usuario: UsuarioSesion): number | string {
+    if (usuario.roles.some((rol) => ['ADMIN', 'JEFE_ALMACEN', 'AUDITOR'].includes(rol))) {
+      return 'Todos';
+    }
+    return usuario.almacenesOperativosAsignados ?? this.contexto.almacenes()
+      .filter((almacen) => usuario.almacenIds.includes(almacen.id)).length;
   }
 
   protected alternarAlmacen(id: number): void {
@@ -347,6 +373,21 @@ export class UsuariosComponent {
       this.passwordTemporal.set(temporal);
       this.lista.recargar();
     });
+  }
+
+  protected async restablecerMfa(usuario: UsuarioSesion): Promise<void> {
+    const respuesta = await this.confirmacion.preguntar({
+      titulo: 'Restablecer autenticador',
+      mensaje: `Confirme la identidad de ${usuario.nombreCompleto}. Se cerrarán sus sesiones y deberá inscribir un nuevo autenticador desde Mi perfil.`,
+      textoConfirmar: 'Restablecer MFA',
+      peligroso: true,
+    });
+    if (respuesta.confirmado) {
+      this.servicio.restablecerMfa(usuario.id).subscribe(() => {
+        this.notificacion.exito('Autenticador restablecido');
+        this.lista.recargar();
+      });
+    }
   }
 
   protected async alternarEstado(usuario: UsuarioSesion): Promise<void> {

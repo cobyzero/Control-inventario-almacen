@@ -73,8 +73,10 @@ public class DespachoService {
 
     @Transactional(readOnly = true)
     public DespachoResponse obtener(Long id) {
-        return mapper.aResponse(repository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("despacho", id)));
+        var despacho = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("despacho", id));
+        ContextoSeguridad.verificarAlmacen(despacho.getAlmacen().getId());
+        return mapper.aResponse(despacho);
     }
 
     @Transactional(readOnly = true)

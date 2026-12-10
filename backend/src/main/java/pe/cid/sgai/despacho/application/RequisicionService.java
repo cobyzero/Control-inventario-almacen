@@ -53,16 +53,22 @@ public class RequisicionService {
 
     @Transactional(readOnly = true)
     public Requisicion buscarEntidad(Long id) {
-        return repository.findById(id)
+        Requisicion requisicion = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("requisicion", id));
+        ContextoSeguridad.verificarAlcanceEnUnoDe(
+                requisicion.getAlmacenSolicitante().getId(), requisicion.getAlmacenAtencion().getId());
+        return requisicion;
     }
 
     @Transactional
     @Auditado(accion = "CREAR_REQUISICION", entidad = "requisicion")
     public RequisicionResponse crear(RequisicionRequest request) {
+        // El origen siempre debe pertenecer al usuario; el destino puede ser el almacen
+        // despachable al que se dirige la solicitud.
+        ContextoSeguridad.verificarAlmacen(request.almacenSolicitanteId());
         Almacen solicitante = almacenService.buscarEntidad(request.almacenSolicitanteId());
         Almacen atencion = almacenService.buscarEntidad(request.almacenAtencionId());
-        if (!atencion.esDespachable()) {
+        if (!atencion.isActivo() || !atencion.esDespachable()) {
             throw new NegocioException(CodigoError.REGLA_NEGOCIO,
                     "El almacen %s no puede atender requisiciones (%s)".formatted(atencion.getNombre(),
                             atencion.getTipoAlmacen().descripcion()));

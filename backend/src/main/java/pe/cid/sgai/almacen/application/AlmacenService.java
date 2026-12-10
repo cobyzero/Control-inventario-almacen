@@ -2,6 +2,8 @@ package pe.cid.sgai.almacen.application;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.cid.sgai.almacen.application.dto.AlmacenRequest;
@@ -16,6 +18,7 @@ import pe.cid.sgai.shared.application.BaseCrudService;
 import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.exception.NegocioException;
 import pe.cid.sgai.shared.exception.RecursoNoEncontradoException;
+import pe.cid.sgai.shared.web.PageResponse;
 
 import java.util.List;
 
@@ -42,7 +45,7 @@ public class AlmacenService extends BaseCrudService<Almacen, AlmacenRequest, Alm
 
     @Transactional(readOnly = true)
     public List<AlmacenResponse> listarActivos() {
-        return mapper.aResponses(repository.findAllByActivoTrueOrderByNombreAsc());
+        return listarAutorizados();
     }
 
     /** Almacenes que el usuario autenticado puede operar. */
@@ -56,6 +59,30 @@ public class AlmacenService extends BaseCrudService<Almacen, AlmacenRequest, Alm
         return mapper.aResponses(almacenes.stream()
                 .filter(a -> usuario.almacenIds().contains(a.getId()))
                 .toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AlmacenResponse> listar(Pageable pageable) {
+        UsuarioAutenticado usuario = ContextoSeguridad.requerido();
+        Page<Almacen> pagina;
+        if (usuario.tieneVisionGlobal()) {
+            pagina = repository.findAllByArchivadoFalse(pageable);
+        } else if (usuario.almacenIds() == null || usuario.almacenIds().isEmpty()) {
+            pagina = Page.empty(pageable);
+        } else {
+            pagina = repository.findAllByIdInAndActivoTrue(usuario.almacenIds(), pageable);
+        }
+        return PageResponse.de(pagina, mapper::aResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AlmacenResponse obtener(Long id) {
+        Almacen almacen = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("almacen", id));
+        ContextoSeguridad.verificarAlmacen(id);
+        return mapper.aResponse(almacen);
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +116,10 @@ public class AlmacenService extends BaseCrudService<Almacen, AlmacenRequest, Alm
 
     @Override
     protected void validarActualizacion(Almacen entidad, AlmacenRequest request) {
+        ContextoSeguridad.verificarAlmacen(entidad.getId());
+        if (entidad.isArchivado()) {
+            throw new NegocioException(CodigoError.REGLA_NEGOCIO, "El almacen esta archivado");
+        }
         if (repository.existsByCodigoIgnoreCaseAndIdNot(request.codigo(), entidad.getId())) {
             throw new NegocioException(CodigoError.DUPLICADO, "El codigo de almacen ya existe");
         }

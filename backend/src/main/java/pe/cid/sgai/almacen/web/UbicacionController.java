@@ -22,6 +22,7 @@ import pe.cid.sgai.almacen.application.UbicacionService;
 import pe.cid.sgai.almacen.application.dto.UbicacionRequest;
 import pe.cid.sgai.almacen.application.dto.UbicacionResponse;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -41,13 +42,14 @@ public class UbicacionController {
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) String texto,
             @PageableDefault(size = 20, sort = "codigo") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, texto, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), texto, pageable));
     }
 
     @Operation(summary = "Ubicaciones activas de un almacen")
     @GetMapping("/almacen/{almacenId}")
     @PreAuthorize("hasAuthority('" + Permisos.ALMACEN_LEER + "')")
     public ResponseEntity<List<UbicacionResponse>> porAlmacen(@PathVariable Long almacenId) {
+        ContextoSeguridad.verificarAlmacen(almacenId);
         return ResponseEntity.ok(service.porAlmacen(almacenId));
     }
 

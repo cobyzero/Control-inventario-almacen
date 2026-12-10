@@ -1,5 +1,7 @@
 package pe.cid.sgai.inventario.application;
 
+import pe.cid.sgai.shared.util.FechaUtil;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,7 +19,6 @@ import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.exception.NegocioException;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,7 +49,7 @@ class EstrategiaFefoTest {
 
     private Stock celda(String codigoLote, int diasParaVencer, String cantidad) {
         Lote lote = Lote.builder().codigoLote(codigoLote).estadoLote(EstadoLote.LIBERADO)
-                .fechaVencimiento(LocalDate.now().plusDays(diasParaVencer))
+                .fechaVencimiento(FechaUtil.hoy().plusDays(diasParaVencer))
                 .costoUnitario(new BigDecimal("50")).build();
         return Stock.builder().producto(producto).almacen(almacen).lote(lote)
                 .cantidad(new BigDecimal(cantidad)).cantidadReservada(BigDecimal.ZERO).build();

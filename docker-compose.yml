@@ -15,7 +15,7 @@ services:
     volumes:
       - datos-postgres:/var/lib/postgresql/data
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-sgai} -d ${POSTGRES_DB:-sgai}']
       interval: 10s
@@ -36,10 +36,14 @@ services:
       SGAI_DB_USER: ${POSTGRES_USER:-sgai}
       SGAI_DB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD en .env}
       SGAI_JWT_SECRET: ${SGAI_JWT_SECRET:?defina SGAI_JWT_SECRET en .env}
+      SGAI_MFA_KEY: ${SGAI_MFA_KEY:-}
       SGAI_CORS_ORIGINS: ${SGAI_CORS_ORIGINS:-http://localhost:8081}
+      SGAI_CAPTCHA_ENABLED: ${SGAI_CAPTCHA_ENABLED:-true}
+      SGAI_CAPTCHA_SITE_KEY: ${SGAI_CAPTCHA_SITE_KEY:?defina SGAI_CAPTCHA_SITE_KEY en .env}
+      SGAI_CAPTCHA_SECRET_KEY: ${SGAI_CAPTCHA_SECRET_KEY:?defina SGAI_CAPTCHA_SECRET_KEY en .env}
       TZ: America/Lima
     ports:
-      - '${API_PORT:-8080}:8080'
+      - '127.0.0.1:${API_PORT:-8080}:8080'
     healthcheck:
       test: ['CMD', 'wget', '--spider', '-q', 'http://localhost:8080/actuator/health']
       interval: 15s
@@ -58,7 +62,7 @@ services:
     environment:
       TZ: America/Lima
     ports:
-      - '${WEB_PORT:-8081}:8080'
+      - '127.0.0.1:${WEB_PORT:-8081}:8080'
     restart: unless-stopped
 
 volumes:

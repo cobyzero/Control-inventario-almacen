@@ -10,6 +10,12 @@ public record LoginRequest(
 
         @NotBlank(message = "Ingrese su contrasena")
         @Size(max = 100)
-        String password
+        String password,
+
+        @Size(max = 2048)
+        String captchaToken,
+
+        @Size(max = 6)
+        String codigoMfa
 ) {
 }

@@ -23,6 +23,7 @@ import pe.cid.sgai.compras.application.dto.OrdenCompraResponse;
 import pe.cid.sgai.compras.application.dto.RecepcionResponse;
 import pe.cid.sgai.compras.domain.EstadoOrdenCompra;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -45,7 +46,7 @@ public class OrdenCompraController {
             @RequestParam(required = false) EstadoOrdenCompra estado,
             @RequestParam(required = false) String texto,
             @PageableDefault(size = 20, sort = "fechaEmision") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, proveedorId, estado, texto, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), proveedorId, estado, texto, pageable));
     }
 
     @GetMapping("/{id}")

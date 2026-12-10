@@ -24,6 +24,10 @@ export const refreshInterceptor: HttpInterceptorFn = (peticion, siguiente) => {
       if (!(error instanceof HttpErrorResponse) || error.status !== 401 || esPublico) {
         return throwError(() => error);
       }
+      if (peticion.url.includes('/perfil/mfa/') &&
+          ['CREDENCIALES_INVALIDAS', 'MFA_INVALIDO'].includes(error.error?.codigo)) {
+        return throwError(() => error);
+      }
 
       if (renovando) {
         return tokenRenovado.pipe(

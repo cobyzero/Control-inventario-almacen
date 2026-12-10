@@ -22,6 +22,7 @@ import pe.cid.sgai.inventario.application.dto.TransferenciaRequest;
 import pe.cid.sgai.inventario.application.dto.TransferenciaResponse;
 import pe.cid.sgai.inventario.domain.EstadoTransferencia;
 import pe.cid.sgai.seguridad.domain.Permisos;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.shared.web.ApiRutas;
 import pe.cid.sgai.shared.web.PageResponse;
 
@@ -39,7 +40,7 @@ public class TransferenciaController {
             @RequestParam(required = false) Long almacenId,
             @RequestParam(required = false) EstadoTransferencia estado,
             @PageableDefault(size = 20, sort = "fechaEnvio") Pageable pageable) {
-        return ResponseEntity.ok(service.buscar(almacenId, estado, pageable));
+        return ResponseEntity.ok(service.buscar(ContextoSeguridad.resolverAlmacen(almacenId), estado, pageable));
     }
 
     @GetMapping("/{id}")

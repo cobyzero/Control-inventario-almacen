@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-export type VarianteBoton = 'primario' | 'secundario' | 'peligro' | 'fantasma' | 'exito';
+export type VarianteBoton = 'primario' | 'corporativo' | 'secundario' | 'peligro' | 'fantasma' | 'exito';
 export type TamanoBoton = 'sm' | 'md' | 'lg';
 
 /** Boton base de la aplicacion: unico lugar donde se definen variantes y tamanos. */
@@ -36,6 +36,7 @@ export class UiButtonComponent {
 
   private static readonly VARIANTES: Record<VarianteBoton, string> = {
     primario: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm',
+    corporativo: 'bg-[#003ca7] text-white hover:bg-[#00328d] active:bg-[#00266b] shadow-sm focus-visible:outline-[#ffd600]',
     secundario: 'bg-surface text-fg border border-border hover:bg-surface-muted active:bg-surface-muted',
     peligro: 'bg-danger text-white hover:brightness-110 active:brightness-95 shadow-sm',
     exito: 'bg-success text-white hover:brightness-110 active:brightness-95 shadow-sm',

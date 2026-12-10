@@ -49,29 +49,33 @@ public class LoteService {
     private final InventarioMapper mapper;
 
     @Transactional(readOnly = true)
-    public PageResponse<LoteResponse> buscar(Long productoId, String texto, EstadoLote estado,
+    public PageResponse<LoteResponse> buscar(Long almacenId, Long productoId, String texto, EstadoLote estado,
                                              LocalDate venceHasta, Pageable pageable) {
-        return PageResponse.de(repository.buscar(productoId,
+        return PageResponse.de(repository.buscar(productoId, almacenId,
                 texto == null || texto.isBlank() ? null : texto.trim(), estado,
                 venceHasta == null ? LocalDate.of(2999, 12, 31) : venceHasta, pageable),
-                this::aResponse);
+                lote -> aResponse(lote, almacenId));
     }
 
     @Transactional(readOnly = true)
-    public LoteResponse obtener(Long id) {
-        return aResponse(buscarEntidad(id));
+    public LoteResponse obtener(Long id, Long almacenId) {
+        Lote lote = buscarEntidad(id);
+        verificarAccesoAlLote(lote, almacenId);
+        return aResponse(lote, almacenId);
     }
 
     @Transactional(readOnly = true)
     public Lote buscarEntidad(Long id) {
-        return repository.findById(id).orElseThrow(() -> new RecursoNoEncontradoException("lote", id));
+        Lote lote = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("lote", id));
+        verificarAccesoAlLote(lote, null);
+        return lote;
     }
 
     @Transactional(readOnly = true)
-    public List<LoteResponse> liberadosDe(Long productoId) {
-        return repository.findAllByProductoIdAndEstadoLoteOrderByFechaVencimientoAsc(
-                        productoId, EstadoLote.LIBERADO).stream()
-                .map(this::aResponse)
+    public List<LoteResponse> liberadosDe(Long productoId, Long almacenId) {
+        return repository.liberadosDeProducto(productoId, EstadoLote.LIBERADO, almacenId).stream()
+                .map(lote -> aResponse(lote, almacenId))
                 .toList();
     }
 
@@ -83,7 +87,8 @@ public class LoteService {
                 request.fechaFabricacion(), request.fechaVencimiento(),
                 request.costoUnitario() == null ? BigDecimal.ZERO : request.costoUnitario(),
                 !Boolean.FALSE.equals(request.iniciarEnCuarentena()));
-        return aResponse(lote);
+        // El alta del lote no modifica existencias; no se devuelve saldo agregado de otros almacenes.
+        return mapper.aResponse(lote, BigDecimal.ZERO);
     }
 
     /**
@@ -125,22 +130,24 @@ public class LoteService {
     /** Liberacion, retencion o rechazo con motivo obligatorio (HU-16, HU-17). */
     @Transactional
     @Auditado(accion = "CAMBIAR_ESTADO_LOTE", entidad = "lote")
-    public LoteResponse cambiarEstado(Long id, CambioEstadoLoteRequest request) {
+    public LoteResponse cambiarEstado(Long id, CambioEstadoLoteRequest request, Long almacenId) {
         Lote lote = buscarEntidad(id);
+        verificarAccesoAlLote(lote, almacenId);
         if (request.estado() == EstadoLote.LIBERADO && lote.estaVencido()) {
             throw new NegocioException(CodigoError.LOTE_VENCIDO,
                     "No se puede liberar un lote vencido");
         }
         lote.cambiarEstado(request.estado(), request.motivo(), ContextoSeguridad.username());
-        return aResponse(repository.save(lote));
+        return aResponse(repository.save(lote), almacenId);
     }
 
     /** Reconstruye la historia del lote: donde esta y donde se consumio (HU-45). */
     @Transactional(readOnly = true)
-    public TrazabilidadLoteResponse trazabilidad(Long id) {
+    public TrazabilidadLoteResponse trazabilidad(Long id, Long almacenId) {
         Lote lote = buscarEntidad(id);
+        verificarAccesoAlLote(lote, almacenId);
         List<TrazabilidadLoteResponse.MovimientoLoteItem> movimientos =
-                movimientoLineaRepository.historialDeLote(id).stream()
+                movimientoLineaRepository.historialDeLote(id, almacenId).stream()
                         .map(linea -> new TrazabilidadLoteResponse.MovimientoLoteItem(
                                 linea.getMovimiento().getId(),
                                 linea.getMovimiento().getNumero(),
@@ -155,8 +162,8 @@ public class LoteService {
                                 linea.getMovimiento().getCreatedBy(),
                                 linea.getMovimiento().getEstadoMovimiento().name()))
                         .toList();
-        return new TrazabilidadLoteResponse(aResponse(lote),
-                mapper.aStockResponses(stockRepository.porLote(id)), movimientos);
+        return new TrazabilidadLoteResponse(aResponse(lote, almacenId),
+                mapper.aStockResponses(stockRepository.porLote(id, almacenId)), movimientos);
     }
 
     /** Tarea diaria: marca como VENCIDO todo lote cuya fecha de vencimiento paso (HU-18). */
@@ -170,6 +177,26 @@ public class LoteService {
             log.info("Se marcaron {} lote(s) como vencidos", porVencer.size());
         }
         return porVencer.size();
+    }
+
+    private void verificarAccesoAlLote(Lote lote, Long almacenId) {
+        var usuario = ContextoSeguridad.requerido();
+        if (usuario.tieneVisionGlobal()) {
+            return;
+        }
+        if (almacenId != null) {
+            ContextoSeguridad.verificarAlmacen(almacenId);
+            if (!stockRepository.existsByLoteIdAndAlmacenId(lote.getId(), almacenId)) {
+                throw new RecursoNoEncontradoException("lote en el almacen", lote.getId());
+            }
+            return;
+        }
+        boolean asignado = usuario.almacenIds().stream()
+                .anyMatch(id -> stockRepository.existsByLoteIdAndAlmacenId(lote.getId(), id));
+        if (!asignado) {
+            throw new NegocioException(CodigoError.ALMACEN_NO_AUTORIZADO,
+                    "No tiene acceso al lote desde los almacenes asignados").con("loteId", lote.getId());
+        }
     }
 
     private void validarDatosLote(Producto producto, String codigoLote, LocalDate fechaVencimiento) {
@@ -192,10 +219,8 @@ public class LoteService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("proveedor", proveedorId));
     }
 
-    private LoteResponse aResponse(Lote lote) {
-        BigDecimal saldo = stockRepository.porLote(lote.getId()).stream()
-                .map(s -> CantidadUtil.nvl(s.getCantidad()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return mapper.aResponse(lote, CantidadUtil.cantidad(saldo));
+    private LoteResponse aResponse(Lote lote, Long almacenId) {
+        BigDecimal saldo = stockRepository.saldoLote(lote.getId(), almacenId);
+        return mapper.aResponse(lote, CantidadUtil.cantidad(CantidadUtil.nvl(saldo)));
     }
 }

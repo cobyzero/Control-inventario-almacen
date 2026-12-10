@@ -23,8 +23,11 @@ import java.util.Set;
 public class FiltroCambioPassword extends OncePerRequestFilter {
 
     private static final Set<String> RUTAS_PERMITIDAS = Set.of(
-            "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+            "/api/v1/auth/login", "/api/v1/auth/login/mfa", "/api/v1/auth/refresh", "/api/v1/auth/logout",
             "/api/v1/perfil", "/api/v1/perfil/password");
+
+    private static final Set<String> RUTAS_ALTA_MFA = Set.of(
+            "/api/v1/perfil/mfa", "/api/v1/perfil/mfa/iniciar", "/api/v1/perfil/mfa/confirmar");
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
@@ -32,7 +35,7 @@ public class FiltroCambioPassword extends OncePerRequestFilter {
                                     @NonNull FilterChain chain) throws ServletException, IOException {
         var usuario = ContextoSeguridad.usuarioActual().orElse(null);
         String ruta = request.getRequestURI();
-        if (usuario != null && usuario.debeCambiarPassword() && !RUTAS_PERMITIDAS.contains(ruta)) {
+        if (usuario != null && usuario.debeCambiarPassword() && ruta.startsWith("/api/") && !RUTAS_PERMITIDAS.contains(ruta)) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");
@@ -40,6 +43,14 @@ public class FiltroCambioPassword extends OncePerRequestFilter {
                     {"status":403,"codigo":"%s","title":"Cambio de contrasena requerido",
                     "detail":"Debe cambiar su contrasena antes de continuar","ruta":"%s"}"""
                     .formatted(CodigoError.PASSWORD_CHANGE_REQUIRED.name(), ruta));
+            return;
+        }
+        if (usuario != null && usuario.configuracionMfaPendiente()
+                && ruta.startsWith("/api/") && !RUTAS_PERMITIDAS.contains(ruta) && !RUTAS_ALTA_MFA.contains(ruta)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            response.getWriter().write("""
+                    {"status":403,"codigo":"MFA_SETUP_REQUIRED","title":"Configure su autenticador antes de continuar"}""");
             return;
         }
         chain.doFilter(request, response);

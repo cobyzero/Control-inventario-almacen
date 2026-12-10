@@ -4,6 +4,8 @@ import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
 import { ApiService } from '../http/api.service';
 import {
   CambiarPasswordRequest,
+  CaptchaConfig,
+  DesafioMfa,
   LoginRequest,
   TokenResponse,
   UsuarioSesion,
@@ -55,8 +57,22 @@ export class AuthService {
     return codigos.some((codigo) => permisos.has(codigo));
   }
 
-  login(credenciales: LoginRequest): Observable<TokenResponse> {
-    return this.api.post<TokenResponse>('/auth/login', credenciales).pipe(
+  obtenerConfiguracionCaptcha(): Observable<CaptchaConfig> {
+    return this.api.get<CaptchaConfig>('/auth/captcha-config');
+  }
+
+  login(credenciales: LoginRequest): Observable<TokenResponse | DesafioMfa> {
+    return this.api.post<TokenResponse | DesafioMfa>('/auth/login', credenciales).pipe(
+      tap((respuesta) => {
+        if ('accessToken' in respuesta) {
+          this.aplicarSesion(respuesta);
+        }
+      }),
+    );
+  }
+
+  verificarMfa(desafioMfa: string, codigo: string, recordarNavegador: boolean): Observable<TokenResponse> {
+    return this.api.post<TokenResponse>('/auth/login/mfa', { desafioMfa, codigo, recordarNavegador }).pipe(
       tap((respuesta) => this.aplicarSesion(respuesta)),
     );
   }

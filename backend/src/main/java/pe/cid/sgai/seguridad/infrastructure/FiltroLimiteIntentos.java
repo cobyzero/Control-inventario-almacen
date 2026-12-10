@@ -38,7 +38,8 @@ public class FiltroLimiteIntentos extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        return !"/api/v1/auth/login".equals(request.getRequestURI());
+        String ruta = request.getRequestURI();
+        return !"/api/v1/auth/login".equals(ruta) && !"/api/v1/auth/login/mfa".equals(ruta);
     }
 
     @Override
@@ -47,6 +48,13 @@ public class FiltroLimiteIntentos extends OncePerRequestFilter {
                                     @NonNull FilterChain chain) throws ServletException, IOException {
         String ip = ipDe(request);
         Instant ahora = Instant.now();
+        // Evita crecimiento ilimitado de la cache ante multiples IP de origen.
+        if (ventanas.size() > 10_000) {
+            ventanas.entrySet().removeIf(e -> e.getValue().inicio().plusSeconds(120).isBefore(ahora));
+            if (ventanas.size() > 20_000) {
+                ventanas.clear();
+            }
+        }
         Ventana ventana = ventanas.compute(ip, (clave, actual) -> {
             if (actual == null || actual.inicio().plusSeconds(60).isBefore(ahora)) {
                 return new Ventana(ahora, new AtomicInteger(1));
@@ -70,10 +78,7 @@ public class FiltroLimiteIntentos extends OncePerRequestFilter {
     }
 
     private String ipDe(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
+        // RemoteIpValve ya aplica la confianza del proxy; el cliente no puede elegir su IP.
         return request.getRemoteAddr();
     }
 }

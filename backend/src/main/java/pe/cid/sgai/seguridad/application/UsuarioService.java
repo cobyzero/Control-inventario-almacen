@@ -12,6 +12,10 @@ import pe.cid.sgai.seguridad.application.dto.UsuarioResponse;
 import pe.cid.sgai.seguridad.application.mapper.UsuarioMapper;
 import pe.cid.sgai.seguridad.domain.Rol;
 import pe.cid.sgai.seguridad.domain.Usuario;
+import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
+import pe.cid.sgai.seguridad.repository.CredencialMfaRepository;
+import pe.cid.sgai.seguridad.repository.UsuarioMfaRepository;
+import pe.cid.sgai.shared.audit.AuditoriaService;
 import pe.cid.sgai.seguridad.repository.RefreshTokenRepository;
 import pe.cid.sgai.seguridad.repository.RolRepository;
 import pe.cid.sgai.seguridad.repository.UsuarioRepository;
@@ -24,6 +28,8 @@ import pe.cid.sgai.shared.web.PageResponse;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.UUID;
+import java.time.Instant;
 
 /** Alta, edicion y desactivacion de usuarios con sus roles y almacenes (HU-04). */
 @Service
@@ -36,11 +42,14 @@ public class UsuarioService {
     private final ServicioPoliticaPassword politicaPassword;
     private final PasswordEncoder passwordEncoder;
     private final UsuarioMapper usuarioMapper;
+    private final CredencialMfaRepository credencialesMfa;
+    private final UsuarioMfaRepository mfaRepository;
+    private final AuditoriaService auditoriaService;
 
     @Transactional(readOnly = true)
-    public PageResponse<UsuarioResponse> listar(String texto, Long rolId, Boolean activo, Pageable pageable) {
+    public PageResponse<UsuarioResponse> listar(String texto, Long rolId, Boolean activo, Boolean mfaActivo, Pageable pageable) {
         Page<Usuario> pagina = usuarioRepository.buscar(
-                texto == null || texto.isBlank() ? null : texto.trim(), rolId, activo, pageable);
+                texto == null || texto.isBlank() ? null : texto.trim(), rolId, activo, mfaActivo, pageable);
         return PageResponse.de(pagina, usuarioMapper::aResponse);
     }
 
@@ -84,7 +93,7 @@ public class UsuarioService {
     @Transactional
     @Auditado(accion = "ACTUALIZAR_USUARIO", entidad = "usuario")
     public UsuarioResponse actualizar(Long id, UsuarioRequest request) {
-        Usuario usuario = buscar(id);
+        Usuario usuario = buscarConBloqueo(id);
         if (usuarioRepository.existsByUsernameIgnoreCaseAndIdNot(request.username(), id)) {
             throw new NegocioException(CodigoError.DUPLICADO, "El usuario ya esta registrado");
         }
@@ -109,7 +118,7 @@ public class UsuarioService {
     @Transactional
     @Auditado(accion = "CAMBIAR_ESTADO_USUARIO", entidad = "usuario")
     public UsuarioResponse cambiarEstado(Long id, boolean activo) {
-        Usuario usuario = buscar(id);
+        Usuario usuario = buscarConBloqueo(id);
         cambiarEstado(usuario, activo);
         return usuarioMapper.aResponse(usuarioRepository.save(usuario));
     }
@@ -117,7 +126,7 @@ public class UsuarioService {
     @Transactional
     @Auditado(accion = "RESETEAR_PASSWORD", entidad = "usuario")
     public PasswordTemporalResponse resetearPassword(Long id) {
-        Usuario usuario = buscar(id);
+        Usuario usuario = buscarConBloqueo(id);
         String temporal = politicaPassword.generarTemporal();
         String hash = passwordEncoder.encode(temporal);
         usuario.setPasswordHash(hash);
@@ -127,7 +136,31 @@ public class UsuarioService {
         usuarioRepository.save(usuario);
         politicaPassword.registrarEnHistorico(id, hash);
         refreshTokenRepository.revocarTodosDe(id);
+        credencialesMfa.revocarDe(id);
         return new PasswordTemporalResponse(id, usuario.getUsername(), temporal);
+    }
+
+    @Transactional
+    public void restablecerMfa(Long id) {
+        Long administradorId = ContextoSeguridad.idUsuarioActual();
+        Usuario administrador = buscar(administradorId);
+        if (!administrador.isActivo() || !administrador.tieneRol("ADMIN")) {
+            throw new NegocioException(CodigoError.PERMISO_DENEGADO);
+        }
+        if (id.equals(administradorId)) {
+            throw new NegocioException(CodigoError.PERMISO_DENEGADO, "Otro administrador debe restablecer su MFA");
+        }
+        buscarConBloqueo(id);
+        var mfa = mfaRepository.findById(id)
+                .filter(registro -> registro.getUltimoPaso() != null)
+                .orElseThrow(() -> new NegocioException(CodigoError.ESTADO_INVALIDO, "El usuario no tiene MFA activo"));
+        mfa.setUltimoPaso(null);
+        mfa.setSecretoCifrado("");
+        mfa.setVenceEn(Instant.EPOCH);
+        mfa.setVersionSesion(UUID.randomUUID().toString());
+        credencialesMfa.revocarDe(id);
+        refreshTokenRepository.revocarTodosDe(id);
+        auditoriaService.registrar("MFA_RESTABLECIDO", "usuario", id, "autenticador y navegadores revocados");
     }
 
     @Transactional
@@ -143,6 +176,7 @@ public class UsuarioService {
         usuario.setActivo(activo);
         if (!activo) {
             refreshTokenRepository.revocarTodosDe(usuario.getId());
+            credencialesMfa.revocarDe(usuario.getId());
         }
     }
 
@@ -155,6 +189,11 @@ public class UsuarioService {
 
     private Usuario buscar(Long id) {
         return usuarioRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("usuario", id));
+    }
+
+    private Usuario buscarConBloqueo(Long id) {
+        return usuarioRepository.bloquearParaAutenticacion(id).map(this::buscar)
                 .orElseThrow(() -> new RecursoNoEncontradoException("usuario", id));
     }
 

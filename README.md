@@ -43,7 +43,7 @@ en [`docs/01-PLAN-DE-IMPLEMENTACION.md`](docs/01-PLAN-DE-IMPLEMENTACION.md).
 
 | Módulo | Qué resuelve |
 |---|---|
-| **Seguridad** | Autenticación JWT, 7 roles, 43 permisos granulares, alcance por almacén, bitácora de auditoría |
+| **Seguridad** | JWT, RBAC, filtrado por almacén en backend, política de contraseñas, bloqueo por intentos, Turnstile y auditoría |
 | **Catálogo** | Productos con registro sanitario, condición de almacenamiento, vida útil mínima y parámetros de reposición |
 | **Almacenes** | Sedes, zonas y ubicaciones (cuarentena, refrigerado, cuarentena de rechazos) |
 | **Inventario** | Lotes y vencimientos, saldos por ubicación, movimientos, kardex valorizado con costo promedio ponderado, transferencias entre sedes |
@@ -190,6 +190,34 @@ Cada módulo del backend sigue la misma separación interna:
 | [02 · Requerimientos](docs/02-REQUERIMIENTOS.md) | Roles, matriz de permisos, 45 historias de usuario con criterios de aceptación y requisitos no funcionales |
 | [03 · Arquitectura](docs/03-ARQUITECTURA.md) | Decisiones, capas, patrones y convenciones |
 | [04 · Modelo de datos](docs/04-MODELO-DE-DATOS.md) | Tablas, índices y reglas de integridad |
-| [05 · Seguridad](docs/05-SEGURIDAD.md) | Autenticación, autorización, política de contraseñas y auditoría |
+| [05 · Seguridad](docs/05-SEGURIDAD.md) | Autenticación, autorización, filtrado por almacén, CAPTCHA, política de contraseñas y auditoría |
+| [Resumen de implementación de seguridad](SEGURIDAD_IMPLEMENTADA.md) | Cambios realizados, validaciones y configuración pendiente para producción |
 | [06 · Product backlog](docs/06-PRODUCT-BACKLOG.md) | Backlog estimado (220 puntos) y backlog por sprint |
 | [07 · Manual de usuario](docs/07-MANUAL-DE-USUARIO.md) | Operación diaria del sistema por rol |
+| [08 · WAF Cloudflare](docs/08-WAF-CLOUDFLARE.md) | Despliegue TLS de origen, Cloudflare WAF, rate limiting y restricción del origen |
+| [09 · OWASP y MFA](docs/09-OWASP-Y-MFA.md) | Matriz OWASP Top 10:2025, protección de contraseñas y alta TOTP |
+| [10 · Plan de pruebas](docs/10-PLAN-DE-PRUEBAS.md) | Pruebas funcionales e integrales, Selenium, SonarQube y ramas Git |
+
+### Demostración alojada sin dominio propio
+
+El archivo [render.yaml](render.yaml) configura una aplicación Docker y una base PostgreSQL de demostración en Render. Angular y Spring Boot comparten la URL HTTPS `onrender.com` asignada al servicio. La aplicación gratuita entra en reposo tras 15 minutos de inactividad y la base gratuita vence a los 30 días. Use una base nueva con datos de muestra. [Límites de Render Free](https://render.com/docs/free)
+
+Conecte el repositorio en **Render → New → Blueprint** y seleccione la rama que contiene `render.yaml`. El servicio propuesto se llama `sgai-cid-demo`. Cree un widget Turnstile para el hostname `onrender.com` del servicio e ingrese la site key y la clave secreta en el panel de Render. Si la plataforma asigna otro hostname, actualícelo en Turnstile antes de probar el login. [Blue­prints de Render](https://render.com/docs/blueprint-spec) · [Widget Turnstile](https://developers.cloudflare.com/turnstile/get-started/)
+
+Render genera la contraseña temporal de `admin` en la variable `SGAI_RENDER_ADMIN_PASSWORD`; consúltela desde las variables de entorno del servicio. En el primer acceso cambie la contraseña e inscriba MFA. Las otras cuentas con contraseñas de muestra se desactivan al iniciar. Abra `/actuator/health/readiness` para comprobar la aplicación y la base, y `/login` para verificar Turnstile. El plan de pruebas está en [docs/10-PLAN-DE-PRUEBAS.md](docs/10-PLAN-DE-PRUEBAS.md).
+
+### Demostración en Railway desde la carpeta local
+
+Railway puede compilar el mismo Dockerfile a partir de la carpeta local con `railway up`. En el panel, cree un proyecto de pruebas con un servicio vacío para SGAI y un servicio PostgreSQL llamado `Postgres`. Genere un dominio público para el servicio web y configure `/actuator/health/readiness` como ruta de salud. Use el nombre exacto del servicio PostgreSQL en las referencias a sus variables. [Carga desde la CLI](https://docs.railway.com/cli/up) · [PostgreSQL en Railway](https://docs.railway.com/databases/postgresql)
+
+| Variable del servicio web | Valor |
+| --- | --- |
+| `RAILWAY_DOCKERFILE_PATH` | `Dockerfile.render` |
+| `SPRING_PROFILES_ACTIVE` | `prod,render` |
+| `RENDER_EXTERNAL_HOSTNAME` | El hostname generado por Railway, sin `https://` |
+| `SGAI_RENDER_DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `SGAI_DB_USER`, `SGAI_DB_PASSWORD` | `${{Postgres.PGUSER}}`, `${{Postgres.PGPASSWORD}}` |
+| `SGAI_RENDER_JWT_A`, `SGAI_RENDER_JWT_B`, `SGAI_MFA_KEY`, `SGAI_RENDER_ADMIN_PASSWORD` | Cuatro valores aleatorios independientes de 32 bytes codificados en Base64 |
+| `SGAI_CAPTCHA_SITE_KEY`, `SGAI_CAPTCHA_SECRET_KEY` | Claves de un widget Turnstile para el hostname de Railway |
+
+Inicie sesión con la CLI mediante `railway login`, vincule el proyecto con `railway link` y ejecute `railway up --service NOMBRE_DEL_SERVICIO_WEB` desde la raíz. Use una base nueva y datos de prueba. El despliegue carga el código fuente. Guarde las credenciales en el panel y mantenga los archivos de secretos fuera del contexto de carga.

@@ -59,7 +59,8 @@ export class MenuLateralComponent {
     NAVEGACION
       .map((grupo) => ({
         ...grupo,
-        items: grupo.items.filter((item) => this.auth.tieneAlgunPermiso(item.permisos ?? [])),
+        items: grupo.items.filter((item) => (!item.soloAdmin || this.auth.esAdministrador())
+          && this.auth.tieneAlgunPermiso(item.permisos ?? [])),
       }))
       .filter((grupo) => grupo.items.length > 0));
 

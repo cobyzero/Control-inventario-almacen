@@ -19,10 +19,13 @@ public interface MovimientoLineaRepository extends JpaRepository<MovimientoLinea
     @Query("""
             select ml from MovimientoLinea ml
             join fetch ml.movimiento m
-            where ml.lote.id = :loteId and m.estadoMovimiento = pe.cid.sgai.inventario.domain.EstadoMovimiento.REGISTRADO
+            where ml.lote.id = :loteId
+              and m.estadoMovimiento = pe.cid.sgai.inventario.domain.EstadoMovimiento.REGISTRADO
+              and (:almacenId is null or m.almacenOrigen.id = :almacenId or m.almacenDestino.id = :almacenId)
             order by m.fecha desc, ml.id desc
             """)
-    List<MovimientoLinea> historialDeLote(@Param("loteId") Long loteId);
+    List<MovimientoLinea> historialDeLote(@Param("loteId") Long loteId,
+                                          @Param("almacenId") Long almacenId);
 
     /** Consumo (salidas) de un producto en una ventana de dias, para cobertura y reposicion. */
     @Query("""

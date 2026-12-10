@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import pe.cid.sgai.seguridad.domain.Usuario;
+import pe.cid.sgai.seguridad.repository.UsuarioMfaRepository;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 
 import javax.crypto.SecretKey;
@@ -22,6 +23,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,11 +44,13 @@ public class JwtService {
 
     private final PropiedadesSgai propiedades;
     private final Environment environment;
+    private final UsuarioMfaRepository mfaRepository;
     private SecretKey clave;
 
-    public JwtService(PropiedadesSgai propiedades, Environment environment) {
+    public JwtService(PropiedadesSgai propiedades, Environment environment, UsuarioMfaRepository mfaRepository) {
         this.propiedades = propiedades;
         this.environment = environment;
+        this.mfaRepository = mfaRepository;
     }
 
     @PostConstruct
@@ -72,7 +76,7 @@ public class JwtService {
         this.clave = Keys.hmacShaKeyFor(bytes);
     }
 
-    public String generarAccessToken(Usuario usuario) {
+    public String generarAccessToken(Usuario usuario, String versionMfa) {
         Instant ahora = Instant.now();
         Instant expira = ahora.plus(Duration.ofMinutes(propiedades.jwt().accessTokenMinutos()));
         return Jwts.builder()
@@ -80,11 +84,13 @@ public class JwtService {
                 .subject(usuario.getUsername())
                 .id(UUID.randomUUID().toString())
                 .claim(CLAIM_UID, usuario.getId())
+                .claim("versionMfa", versionMfa)
                 .claim(CLAIM_NOMBRE, usuario.nombreCompleto())
                 .claim(CLAIM_ROLES, List.copyOf(usuario.nombresRoles()))
                 .claim(CLAIM_PERMISOS, List.copyOf(usuario.codigosPermisos()))
                 .claim(CLAIM_ALMACENES, List.copyOf(usuario.getAlmacenIds()))
                 .claim(CLAIM_CAMBIO_PASSWORD, usuario.isDebeCambiarPassword())
+                .claim("configuracionMfaPendiente", usuario.isConfiguracionMfaPendiente())
                 .issuedAt(Date.from(ahora))
                 .expiration(Date.from(expira))
                 .signWith(clave, Jwts.SIG.HS512)
@@ -104,14 +110,20 @@ public class JwtService {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
+            Long usuarioId = numero(claims.get(CLAIM_UID));
+            if (usuarioId == null || !Objects.equals(claims.get("versionMfa", String.class),
+                    mfaRepository.versionDe(usuarioId))) {
+                return null;
+            }
             return new UsuarioAutenticado(
-                    numero(claims.get(CLAIM_UID)),
+                    usuarioId,
                     claims.getSubject(),
                     claims.get(CLAIM_NOMBRE, String.class),
                     textos(claims.get(CLAIM_ROLES)),
                     textos(claims.get(CLAIM_PERMISOS)),
                     numeros(claims.get(CLAIM_ALMACENES)),
-                    Boolean.TRUE.equals(claims.get(CLAIM_CAMBIO_PASSWORD, Boolean.class)));
+                    Boolean.TRUE.equals(claims.get(CLAIM_CAMBIO_PASSWORD, Boolean.class)),
+                    Boolean.TRUE.equals(claims.get("configuracionMfaPendiente", Boolean.class)));
         } catch (ExpiredJwtException ex) {
             log.debug("Token expirado para {}", ex.getClaims().getSubject());
             return null;

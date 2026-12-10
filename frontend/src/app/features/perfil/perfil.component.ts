@@ -7,6 +7,7 @@ import { UiBadgeComponent } from '../../shared/ui/ui-badge.component';
 import { UiButtonComponent } from '../../shared/ui/ui-button.component';
 import { UiCardComponent } from '../../shared/ui/ui-card.component';
 import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header.component';
+import { PerfilMfaComponent } from './perfil-mfa.component';
 
 /** Perfil del usuario: datos, roles, permisos efectivos y alcance de almacenes. */
 @Component({
@@ -14,7 +15,7 @@ import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header.component'
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink, UiPageHeaderComponent, UiCardComponent, UiBadgeComponent, UiButtonComponent,
-    FechaPipe,
+    FechaPipe, PerfilMfaComponent,
   ],
   template: `
     <ui-page-header titulo="Mi perfil"
@@ -76,6 +77,8 @@ import { UiPageHeaderComponent } from '../../shared/ui/ui-page-header.component'
             </ul>
           </ui-card>
         </div>
+
+        <sgai-perfil-mfa class="lg:col-span-3" />
 
         <ui-card titulo="Permisos efectivos"
                  [subtitulo]="usuario.permisos.length + ' permiso(s) otorgados por sus roles'"

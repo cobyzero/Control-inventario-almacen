@@ -3,6 +3,8 @@ package pe.cid.sgai.seguridad.infrastructure;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -19,6 +21,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import pe.cid.sgai.shared.config.PropiedadesSgai;
 import pe.cid.sgai.shared.exception.CodigoError;
+import pe.cid.sgai.shared.web.FrontendRender;
+import pe.cid.sgai.shared.web.NonceCsp;
 
 import java.util.List;
 
@@ -33,7 +37,7 @@ import java.util.List;
 public class ConfiguracionSeguridad {
 
     private static final String[] RUTAS_PUBLICAS = {
-            "/api/v1/auth/login", "/api/v1/auth/refresh",
+            "/api/v1/auth/login", "/api/v1/auth/login/mfa", "/api/v1/auth/refresh", "/api/v1/auth/captcha-config",
             "/actuator/health", "/actuator/health/**", "/actuator/info",
             "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
     };
@@ -42,6 +46,7 @@ public class ConfiguracionSeguridad {
     private final FiltroCambioPassword filtroCambioPassword;
     private final FiltroLimiteIntentos filtroLimiteIntentos;
     private final PropiedadesSgai propiedades;
+    private final Environment environment;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -50,12 +55,18 @@ public class ConfiguracionSeguridad {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        boolean render = environment.acceptsProfiles(Profiles.of("render"));
         return http
+                // La API exige Bearer/refresh explicito en JSON; no autentica operaciones con cookies.
+                // La cookie MFA solo se consulta despues de validar password y CAPTCHA.
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(req -> render && ("GET".equals(req.getMethod()) || "HEAD".equals(req.getMethod()))
+                                && (FrontendRender.rutaSpa(req.getRequestURI())
+                                || FrontendRender.recurso(req.getRequestURI()))).permitAll()
                         .requestMatchers(RUTAS_PUBLICAS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
@@ -72,11 +83,25 @@ public class ConfiguracionSeguridad {
                         .httpStrictTransportSecurity(hsts -> hsts
                                 .includeSubDomains(true).maxAgeInSeconds(31536000))
                         .addHeaderWriter((req, res) -> {
-                            res.setHeader("Content-Security-Policy",
-                                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+                            String ruta = req.getRequestURI();
+                            boolean paginaRender = render && (FrontendRender.rutaSpa(ruta) || "/index.html".equals(ruta));
+                            res.setHeader("Content-Security-Policy", paginaRender
+                                    ? "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
+                                      + "style-src 'self' 'nonce-" + NonceCsp.obtener(req) + "'; "
+                                      + "font-src 'self'; img-src 'self' data:; "
+                                      + "connect-src 'self' https://challenges.cloudflare.com; "
+                                      + "frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; "
+                                      + "base-uri 'self'; form-action 'self'"
+                                    : "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
                             res.setHeader("Permissions-Policy",
                                     "geolocation=(), microphone=(), camera=()");
                             res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+                            res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+                            res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+                            if (req.getRequestURI().startsWith("/api/")) {
+                                res.setHeader("Cache-Control", "no-store, max-age=0");
+                                res.setHeader("Pragma", "no-cache");
+                            }
                         }))
                 .addFilterBefore(filtroLimiteIntentos, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(filtroJwt, UsernamePasswordAuthenticationFilter.class)

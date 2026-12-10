@@ -69,8 +69,10 @@ public class RecepcionService {
 
     @Transactional(readOnly = true)
     public RecepcionResponse obtener(Long id) {
-        return mapper.aResponse(repository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("recepcion", id)));
+        Recepcion recepcion = repository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("recepcion", id));
+        ContextoSeguridad.verificarAlmacen(recepcion.getAlmacen().getId());
+        return mapper.aResponse(recepcion);
     }
 
     @Transactional(readOnly = true)

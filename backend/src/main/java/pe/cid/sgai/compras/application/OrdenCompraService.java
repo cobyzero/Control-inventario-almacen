@@ -59,8 +59,10 @@ public class OrdenCompraService {
 
     @Transactional(readOnly = true)
     public OrdenCompra buscarEntidad(Long id) {
-        return repository.findById(id)
+        OrdenCompra orden = repository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("orden de compra", id));
+        ContextoSeguridad.verificarAlmacen(orden.getAlmacenDestino().getId());
+        return orden;
     }
 
     @Transactional
@@ -78,7 +80,7 @@ public class OrdenCompraService {
                 .numero(correlativoService.siguiente(TipoCorrelativo.OC))
                 .proveedor(proveedor)
                 .requerimiento(requerimiento)
-                .almacenDestino(almacenService.buscarEntidad(request.almacenDestinoId()))
+                .almacenDestino(almacenService.buscarOperable(request.almacenDestinoId()))
                 .fechaEmision(request.fechaEmision() == null ? FechaUtil.hoy() : request.fechaEmision())
                 .fechaEsperada(request.fechaEsperada() == null
                         ? FechaUtil.hoy().plusDays(proveedor.getLeadTimeDias()) : request.fechaEsperada())
