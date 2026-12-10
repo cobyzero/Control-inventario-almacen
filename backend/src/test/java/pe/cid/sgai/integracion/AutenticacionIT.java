@@ -233,7 +233,7 @@ class AutenticacionIT {
     @Test
     void desafioDeUnUsoYRestablecimientoRevocanNavegadorYSesion() throws Exception {
         Usuario usuario = usuarioRepository.findByUsernameIgnoreCase("almacenero.prueba").orElseThrow();
-        byte[] secreto = totp.generarSecreto(pe.cid.sgai.seguridad.domain.AlgoritmoTotp.SHA1);
+        byte[] secreto = totp.generarSecreto();
         UsuarioMfa mfa = new UsuarioMfa(usuario.getId());
         mfa.setSecretoCifrado(totp.cifrar(secreto, usuario.getId()));
         mfa.setVersionSesion("mfa-prueba");
@@ -308,8 +308,8 @@ class AutenticacionIT {
     }
 
     private String codigoActual(byte[] clave) throws Exception {
-        Mac mac = Mac.getInstance("HmacSHA1");
-        mac.init(new SecretKeySpec(clave, "HmacSHA1"));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(clave, "HmacSHA256"));
         byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(Instant.now().getEpochSecond() / 30).array());
         int codigo = ByteBuffer.wrap(hash).getInt(hash[hash.length - 1] & 15) & Integer.MAX_VALUE;
         return String.format(Locale.ROOT, "%06d", codigo % 1_000_000);

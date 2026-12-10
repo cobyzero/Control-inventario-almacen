@@ -17,7 +17,7 @@ interface AltaMfa {
   secreto: string;
   cuenta: string;
   desafio: string;
-  algoritmo: 'SHA1' | 'SHA256';
+  algoritmo: 'SHA256';
 }
 
 const EMISOR_MFA = 'SGAI-CID';

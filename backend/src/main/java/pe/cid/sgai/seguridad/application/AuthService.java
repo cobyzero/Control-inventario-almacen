@@ -15,7 +15,6 @@ import pe.cid.sgai.seguridad.domain.CredencialMfa;
 import pe.cid.sgai.seguridad.domain.RefreshToken;
 import pe.cid.sgai.seguridad.domain.Usuario;
 import pe.cid.sgai.seguridad.domain.UsuarioMfa;
-import pe.cid.sgai.seguridad.domain.AlgoritmoTotp;
 import pe.cid.sgai.seguridad.infrastructure.ContextoSeguridad;
 import pe.cid.sgai.seguridad.infrastructure.JwtService;
 import pe.cid.sgai.seguridad.infrastructure.TotpService;
@@ -171,14 +170,13 @@ public class AuthService {
         }
         UsuarioMfa mfa = mfaRepository.findById(usuario.getId()).orElseGet(() -> new UsuarioMfa(usuario.getId()));
         verificarMfaInactivo(mfa);
-        mfa.setAlgoritmo(AlgoritmoTotp.SHA256);
-        byte[] secreto = totp.generarSecreto(mfa.getAlgoritmo());
+        byte[] secreto = totp.generarSecreto();
         mfa.setSecretoCifrado(totp.cifrar(secreto, usuario.getId()));
         mfa.setVenceEn(Instant.now().plus(Duration.ofMinutes(10)));
         mfaRepository.save(mfa);
         credencialesMfa.deleteByUsuarioIdAndTipo(usuario.getId(), CredencialMfa.Tipo.ALTA);
         String desafio = crearCredencial(usuario.getId(), CredencialMfa.Tipo.ALTA, Duration.ofMinutes(10));
-        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername(), desafio, mfa.getAlgoritmo());
+        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername(), desafio, "SHA256");
     }
 
     @Transactional(noRollbackFor = RechazoAutenticacion.class)
@@ -238,7 +236,7 @@ public class AuthService {
 
     private Long validarCodigo(UsuarioMfa mfa, String codigo, Instant ahora) {
         return totp.pasoValido(totp.descifrar(mfa.getSecretoCifrado(), mfa.getUsuarioId()),
-                codigo, ahora, mfa.getUltimoPaso(), mfa.getAlgoritmo());
+                codigo, ahora, mfa.getUltimoPaso());
     }
 
     private RechazoAutenticacion registrarFallo(Usuario usuario, String motivo, CodigoError codigo) {
@@ -250,7 +248,7 @@ public class AuthService {
 
     public record EstadoMfa(boolean disponible, boolean activo) {}
 
-    public record AltaMfa(String secreto, String cuenta, String desafio, AlgoritmoTotp algoritmo) {}
+    public record AltaMfa(String secreto, String cuenta, String desafio, String algoritmo) {}
 
     public record InicioSesion(TokenResponse tokens, String desafioMfa) {}
 

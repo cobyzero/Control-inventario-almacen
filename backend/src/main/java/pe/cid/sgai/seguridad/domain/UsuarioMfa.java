@@ -2,8 +2,6 @@ package pe.cid.sgai.seguridad.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -31,10 +29,6 @@ public class UsuarioMfa {
     private String versionSesion;
 
     private Long ultimoPaso;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 6)
-    private AlgoritmoTotp algoritmo = AlgoritmoTotp.SHA1;
 
     public UsuarioMfa(Long usuarioId) {
         this.usuarioId = usuarioId;
