@@ -80,8 +80,14 @@ pwsh -File scripts/pruebas-integrales.ps1 -Publicacion
 # Paquete oficial portátil de ZAP previamente descargado y verificado.
 python scripts/zap-pasivo.py --url https://sgai-web-production.up.railway.app --zap-jar RUTA_AL_JAR_DE_ZAP
 
-# SONAR_HOST_URL y SONAR_TOKEN deben estar definidos en el entorno.
-pwsh -File scripts/analizar-sonar.ps1
+# En SonarQube, seleccione Locally y genere un token para sgai-cid.
+$env:SONAR_HOST_URL = 'http://localhost:9000'
+$env:SONAR_TOKEN = Read-Host 'Token de análisis de SonarQube' -MaskInput
+try {
+    & ./scripts/analizar-sonar.ps1
+} finally {
+    Remove-Item Env:SONAR_TOKEN
+}
 ```
 
 El runner integral crea una base independiente en un directorio temporal, usa puertos 15439/18081 y detiene sus procesos al finalizar. No apunta a la base local de trabajo ni a Railway. El análisis SonarQube falla si el Quality Gate no aprueba o no tiene condiciones evaluadas: un resultado vacío no es evidencia de calidad.

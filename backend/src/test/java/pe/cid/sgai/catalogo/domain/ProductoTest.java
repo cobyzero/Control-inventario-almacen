@@ -1,5 +1,7 @@
 package pe.cid.sgai.catalogo.domain;
 
+import pe.cid.sgai.shared.util.FechaUtil;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,9 +38,9 @@ class ProductoTest {
     @Test
     @DisplayName("el registro sanitario vencido invalida la recepcion")
     void registroSanitario() {
-        assertThat(producto(CondicionAlmacenamiento.AMBIENTE, 180, LocalDate.now().plusYears(1))
+        assertThat(producto(CondicionAlmacenamiento.AMBIENTE, 180, FechaUtil.hoy().plusYears(1))
                 .registroSanitarioVigente()).isTrue();
-        assertThat(producto(CondicionAlmacenamiento.AMBIENTE, 180, LocalDate.now().minusDays(1))
+        assertThat(producto(CondicionAlmacenamiento.AMBIENTE, 180, FechaUtil.hoy().minusDays(1))
                 .registroSanitarioVigente()).isFalse();
         assertThat(producto(CondicionAlmacenamiento.AMBIENTE, 180, null)
                 .registroSanitarioVigente()).isTrue();
@@ -48,8 +50,8 @@ class ProductoTest {
     @DisplayName("la vida util remanente se compara contra el minimo exigido")
     void vidaUtilRemanente() {
         Producto p = producto(CondicionAlmacenamiento.AMBIENTE, 180, null);
-        assertThat(p.vidaUtilSuficiente(LocalDate.now().plusDays(200))).isTrue();
-        assertThat(p.vidaUtilSuficiente(LocalDate.now().plusDays(179))).isFalse();
+        assertThat(p.vidaUtilSuficiente(FechaUtil.hoy().plusDays(200))).isTrue();
+        assertThat(p.vidaUtilSuficiente(FechaUtil.hoy().plusDays(179))).isFalse();
     }
 
     @Test

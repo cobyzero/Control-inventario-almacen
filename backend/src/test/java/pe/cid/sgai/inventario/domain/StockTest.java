@@ -1,5 +1,7 @@
 package pe.cid.sgai.inventario.domain;
 
+import pe.cid.sgai.shared.util.FechaUtil;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pe.cid.sgai.almacen.domain.Almacen;
@@ -8,7 +10,6 @@ import pe.cid.sgai.shared.exception.CodigoError;
 import pe.cid.sgai.shared.exception.NegocioException;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,7 +51,7 @@ class StockTest {
     @DisplayName("un lote no liberado no aporta disponibilidad")
     void disponibleConLoteEnCuarentena() {
         Lote lote = Lote.builder().codigoLote("L-1").estadoLote(EstadoLote.CUARENTENA)
-                .fechaVencimiento(LocalDate.now().plusYears(1)).build();
+                .fechaVencimiento(FechaUtil.hoy().plusYears(1)).build();
         Stock stock = stockDe(new BigDecimal("100"), lote, false);
         assertThat(stock.saldoFisico()).isEqualByComparingTo("100");
         assertThat(stock.disponible()).isEqualByComparingTo("0");
