@@ -105,3 +105,9 @@ En **Administración → Aplicaciones**, ADMIN puede abrir SonarQube y Qallpamee
 
 - `SGAI_SONAR_WEB_URL` apunta por defecto a `http://localhost:9000`. Abra SGAI-CID en la computadora donde Docker publica ese puerto. Para otro equipo, use una instancia compartida con HTTPS y acceso privado, por ejemplo mediante la red corporativa o una VPN.
 - `SGAI_QALLPAMEET_URL` contiene la URL HTTPS de Qallpameet. La tarjeta indica que falta configurar la dirección cuando la variable está vacía.
+
+### Evidencia de Reporting para SGAI-CID
+
+El análisis local de referencia registró la revisión `e7a9dbb` con pruebas de frontend aún sin confirmar en Git. El Quality Gate aprobó con **80,0 % de cobertura en código nuevo**, **0,0 % de duplicación nueva** y **0 incidencias nuevas**. En el código global se registraron **24,6 % de cobertura**, **0,3 % de duplicación** y **0 vulnerabilidades, bugs y hotspots de seguridad**.
+
+Conserve `reports/sonar-quality-gate.json` y `reports/sonar-metricas.json` junto con el identificador del commit, la fecha del análisis y la referencia de código nuevo. En el panel local, **Reporting → Measures** muestra las métricas, **Activity** muestra su evolución y **Quality gate history** registra la aprobación. La cobertura del código nuevo y la cobertura global tienen denominadores distintos.

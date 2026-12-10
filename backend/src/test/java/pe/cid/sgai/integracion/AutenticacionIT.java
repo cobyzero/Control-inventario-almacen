@@ -108,6 +108,37 @@ class AutenticacionIT {
     }
 
     @Test
+    @org.springframework.test.annotation.DirtiesContext(
+            methodMode = org.springframework.test.annotation.DirtiesContext.MethodMode.BEFORE_METHOD)
+    void publicaTokenCsrfYEmiteAltaMfaSha256() throws Exception {
+        var respuestaCsrf = mockMvc.perform(get("/api/v1/auth/csrf"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var csrfJson = json.readTree(respuestaCsrf.getContentAsString());
+        var cookieCsrf = respuestaCsrf.getCookie("XSRF-TOKEN");
+        assertThat(cookieCsrf).isNotNull();
+        assertThat(respuestaCsrf.getHeader("Cache-Control")).contains("no-store");
+        String cabecera = csrfJson.get("cabecera").asText();
+        String tokenCsrf = csrfJson.get("token").asText();
+
+        var ingreso = mockMvc.perform(post("/api/v1/auth/login")
+                        .cookie(cookieCsrf).header(cabecera, tokenCsrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String acceso = json.readTree(ingreso.getContentAsString()).get("accessToken").asText();
+
+        mockMvc.perform(post("/api/v1/perfil/mfa/iniciar")
+                        .cookie(cookieCsrf).header(cabecera, tokenCsrf)
+                        .header("Authorization", "Bearer " + acceso)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.createObjectNode().put("password", PASSWORD).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.algoritmo").value("SHA256"))
+                .andExpect(jsonPath("$.desafio").isNotEmpty())
+                .andExpect(jsonPath("$.secreto").isNotEmpty());
+    }
+
+    @Test
     void claveTemporalExigeAltaMfaAntesDeOperar() throws Exception {
         var usuario = usuarioRepository.findByUsernameIgnoreCase("almacenero.prueba").orElseThrow();
         usuario.setDebeCambiarPassword(true);
