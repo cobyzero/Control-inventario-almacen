@@ -104,6 +104,13 @@ export const routes: Routes = [
           import('./features/reportes/reportes.component').then((m) => m.ReportesComponent),
       },
       {
+        path: 'aplicaciones',
+        title: 'Aplicaciones · SGAI-CID',
+        canActivate: [cambioPasswordGuard, () => inject(AuthService).esAdministrador()
+          || inject(Router).createUrlTree(['/perfil'])],
+        loadComponent: () => import('./features/seguridad/aplicaciones.component').then((m) => m.AplicacionesComponent),
+      },
+      {
         path: 'auditoria',
         title: 'Auditoria · SGAI-CID',
         canActivate: [cambioPasswordGuard, permisoGuard],

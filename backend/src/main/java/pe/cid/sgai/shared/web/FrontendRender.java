@@ -19,7 +19,7 @@ import java.nio.charset.StandardCharsets;
 @Profile("render")
 public class FrontendRender {
     private static final String MODULOS =
-            "login|dashboard|perfil|inventario|despacho|compras|conteo|catalogo|almacenes|seguridad|alertas|reportes|auditoria";
+            "login|dashboard|perfil|inventario|despacho|compras|conteo|catalogo|almacenes|seguridad|alertas|reportes|auditoria|aplicaciones";
     private static final String RAIZ_MODULO = "/{modulo:" + MODULOS + "}";
 
     private final Resource plantilla;

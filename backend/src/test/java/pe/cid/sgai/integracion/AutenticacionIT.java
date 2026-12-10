@@ -48,7 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {
         "SGAI_MFA_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "sgai.seguridad.login-por-minuto=60",
-        "sgai.mfa.alta-obligatoria=true"
+        "sgai.mfa.alta-obligatoria=true",
+        "SGAI_SONAR_WEB_URL=http://localhost:9000"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -182,6 +183,21 @@ class AutenticacionIT {
 
         mockMvc.perform(get("/api/v1/stock").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void enlacesDeAplicacionesSoloParaAdmin() throws Exception {
+        String ruta = "/api/v1/aplicaciones";
+        mockMvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+        var ingreso = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
+                .andExpect(status().isOk()).andReturn();
+        String token = json.readTree(ingreso.getResponse().getContentAsString()).get("accessToken").asText();
+        mockMvc.perform(get(ruta).header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get(ruta).header("Authorization", "Bearer " + tokenAdministrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sonar").value("http://localhost:9000"));
     }
 
     @Test

@@ -4,6 +4,7 @@ export interface ItemNavegacion {
   etiqueta: string;
   icono: string;
   permisos?: string[];
+  soloAdmin?: boolean;
   /** Se muestra en la navegacion inferior de movil. */
   enMovil?: boolean;
 }
@@ -159,6 +160,7 @@ export const NAVEGACION: GrupoNavegacion[] = [
   {
     titulo: 'Administracion',
     items: [
+      { ruta: '/aplicaciones', etiqueta: 'Aplicaciones', icono: 'tablero', soloAdmin: true },
       {
         ruta: '/seguridad/usuarios', etiqueta: 'Usuarios', icono: 'usuario',
         permisos: ['seguridad:usuario:leer'],

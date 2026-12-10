@@ -89,3 +89,10 @@ El runner integral crea una base independiente en un directorio temporal, usa pu
 Las dos alertas criptográficas/autenticación requieren revisión documentada: la API usa tokens Bearer y refresh explícito en JSON, sin sesión autenticada por cookies; la cookie recordada no reemplaza contraseña y CAPTCHA. TOTP utiliza HMAC-SHA1 conforme al algoritmo interoperable, mientras las contraseñas usan BCrypt. Estas justificaciones no se han usado para ocultar ni cerrar automáticamente alertas de SonarQube.
 
 Fuentes de ejecución: [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/), [CSP en Angular](https://angular.dev/best-practices/security), [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/try-out-sonarqube). La verificación de despliegue de [Railway](https://docs.railway.com/deployments/healthchecks) no constituye monitoreo continuo.
+
+### Accesos de administración
+
+En **Administración → Aplicaciones**, ADMIN puede abrir SonarQube y Qallpameet en pestañas nuevas. El endpoint requiere rol ADMIN y las herramientas mantienen su propio inicio de sesión.
+
+- `SGAI_SONAR_WEB_URL` apunta por defecto a `http://localhost:9000`. Abra SGAI-CID en la computadora donde Docker publica ese puerto. Para otro equipo, use una instancia compartida con HTTPS y acceso privado, por ejemplo mediante la red corporativa o una VPN.
+- `SGAI_QALLPAMEET_URL` contiene la URL HTTPS de Qallpameet. La tarjeta indica que falta configurar la dirección cuando la variable está vacía.
