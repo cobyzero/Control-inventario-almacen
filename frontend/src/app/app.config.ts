@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
+import { csrfInterceptor } from './core/http/csrf.interceptor';
 import { authInterceptor } from './core/http/auth.interceptor';
 import { cargaInterceptor } from './core/http/carga.interceptor';
 import { errorInterceptor } from './core/http/error.interceptor';
@@ -27,7 +28,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withFetch(),
       // El orden importa: carga -> token -> renovacion -> traduccion de errores.
-      withInterceptors([cargaInterceptor, authInterceptor, refreshInterceptor, errorInterceptor]),
+      withInterceptors([cargaInterceptor, authInterceptor, refreshInterceptor, errorInterceptor, csrfInterceptor]),
     ),
     // Renovacion silenciosa al abrir la aplicacion: si hay refresh token valido
     // el usuario entra directo sin volver a escribir sus credenciales.

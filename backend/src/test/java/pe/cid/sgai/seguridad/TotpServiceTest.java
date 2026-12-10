@@ -1,6 +1,7 @@
 package pe.cid.sgai.seguridad;
 
 import org.junit.jupiter.api.Test;
+import pe.cid.sgai.seguridad.domain.AlgoritmoTotp;
 import pe.cid.sgai.seguridad.infrastructure.TotpService;
 
 import java.nio.charset.StandardCharsets;
@@ -18,10 +19,19 @@ class TotpServiceTest {
     void aceptaVectorRfc6238YRechazaReutilizacion() {
         Instant ahora = Instant.ofEpochSecond(59);
         // El vector SHA-1 de ocho digitos es 94287082; a seis digitos, 287082.
-        assertThat(totp.pasoValido(SECRETO, "287082", ahora, null)).isEqualTo(1L);
-        assertThat(totp.pasoValido(SECRETO, "287082", ahora, 1L)).isNull();
-        assertThat(totp.pasoValido(SECRETO, "287082", ahora.plusSeconds(60), null)).isNull();
+        assertThat(totp.pasoValido(SECRETO, "287082", ahora, null, AlgoritmoTotp.SHA1)).isEqualTo(1L);
+        assertThat(totp.pasoValido(SECRETO, "287082", ahora, 1L, AlgoritmoTotp.SHA1)).isNull();
+        assertThat(totp.pasoValido(SECRETO, "287082", ahora.plusSeconds(60), null, AlgoritmoTotp.SHA1)).isNull();
         assertThat(totp.codificarBase32(SECRETO)).isEqualTo("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    }
+
+    @Test
+    void validaVectorSha256SinAceptarSha1ParaLaMismaCuenta() {
+        byte[] secreto = "12345678901234567890123456789012".getBytes(StandardCharsets.US_ASCII);
+        Instant ahora = Instant.ofEpochSecond(59);
+        assertThat(totp.pasoValido(secreto, "119246", ahora, null, AlgoritmoTotp.SHA256)).isEqualTo(1L);
+        assertThat(totp.pasoValido(secreto, "119246", ahora, 1L, AlgoritmoTotp.SHA256)).isNull();
+        assertThat(totp.pasoValido(secreto, "119246", ahora, null, AlgoritmoTotp.SHA1)).isNull();
     }
 
     @Test

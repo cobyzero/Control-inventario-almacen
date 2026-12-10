@@ -92,7 +92,10 @@ try {
 
 El runner integral crea una base independiente en un directorio temporal, usa puertos 15439/18081 y detiene sus procesos al finalizar. No apunta a la base local de trabajo ni a Railway. El análisis SonarQube falla si el Quality Gate no aprueba o no tiene condiciones evaluadas: un resultado vacío no es evidencia de calidad.
 
-Las dos alertas criptográficas/autenticación requieren revisión documentada: la API usa tokens Bearer y refresh explícito en JSON, sin sesión autenticada por cookies; la cookie recordada no reemplaza contraseña y CAPTCHA. TOTP utiliza HMAC-SHA1 conforme al algoritmo interoperable, mientras las contraseñas usan BCrypt. Estas justificaciones no se han usado para ocultar ni cerrar automáticamente alertas de SonarQube.
+Las dos alertas de autenticación siguen abiertas y requieren revisión:
+
+- **CSRF (S4502).** Spring usa su protección predeterminada para métodos de escritura. Angular y las pruebas de API obtienen el token en `GET /api/v1/auth/csrf`, conservan la cookie y envían la cabecera indicada. La cookie de navegador recordado no sustituye al token Bearer. El siguiente análisis debe confirmar el estado de la alerta.
+- **TOTP (S4790).** V9 conserva SHA-1 para las cuentas y altas pendientes existentes. Las nuevas inscripciones usan HMAC-SHA256 y el QR incluye el algoritmo. Antes de publicar, confirme con un dispositivo real que las aplicaciones autenticadoras aprobadas admitan TOTP SHA-256. Para retirar SHA-1, migre a los usuarios de forma coordinada con el flujo administrativo de restablecimiento y reinscripción, y compruebe que no queden cuentas activas con ese algoritmo. Solo entonces elimine el soporte legado y ejecute SonarQube otra vez. La prueba automatizada utiliza ambos algoritmos, pero no sustituye esa comprobación con la aplicación móvil.
 
 Fuentes de ejecución: [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/), [CSP en Angular](https://angular.dev/best-practices/security), [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/try-out-sonarqube). La verificación de despliegue de [Railway](https://docs.railway.com/deployments/healthchecks) no constituye monitoreo continuo.
 

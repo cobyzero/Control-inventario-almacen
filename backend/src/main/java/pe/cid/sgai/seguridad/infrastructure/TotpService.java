@@ -2,6 +2,7 @@ package pe.cid.sgai.seguridad.infrastructure;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pe.cid.sgai.seguridad.domain.AlgoritmoTotp;
 
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
@@ -16,7 +17,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
 
-/** RFC 6238: SHA-1, seis digitos y pasos de 30 segundos. */
+/** RFC 6238: seis digitos y pasos de 30 segundos. */
 @Service
 public class TotpService {
     private static final String BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -45,8 +46,8 @@ public class TotpService {
         return clave != null;
     }
 
-    public byte[] generarSecreto() {
-        return random.generateSeed(20);
+    public byte[] generarSecreto(AlgoritmoTotp algoritmo) {
+        return random.generateSeed(algoritmo.bytes());
     }
 
     public String codificarBase32(byte[] secreto) {
@@ -97,7 +98,7 @@ public class TotpService {
         }
     }
 
-    public Long pasoValido(byte[] secreto, String codigo, Instant ahora, Long ultimoPaso) {
+    public Long pasoValido(byte[] secreto, String codigo, Instant ahora, Long ultimoPaso, AlgoritmoTotp algoritmo) {
         if (codigo == null || !codigo.matches("[0-9]{6}")) {
             return null;
         }
@@ -105,19 +106,17 @@ public class TotpService {
         byte[] presentado = codigo.getBytes(StandardCharsets.US_ASCII);
         for (long paso = actual + 1; paso >= actual - 1; paso--) {
             if ((ultimoPaso == null || paso > ultimoPaso)
-                    && MessageDigest.isEqual(presentado, codigo(secreto, paso))) {
+                    && MessageDigest.isEqual(presentado, codigo(secreto, paso, algoritmo))) {
                 return paso;
             }
         }
         return null;
     }
 
-    private byte[] codigo(byte[] secreto, long paso) {
+    private byte[] codigo(byte[] secreto, long paso, AlgoritmoTotp algoritmo) {
         try {
-            // HMAC-SHA1 es el algoritmo TOTP interoperable de RFC 6238, no un hash de contrasena.
-            // Las contrasenas usan BCrypt y los secretos TOTP se almacenan con AES-GCM.
-            Mac mac = Mac.getInstance("HmacSHA1");
-            mac.init(new SecretKeySpec(secreto, "HmacSHA1"));
+            Mac mac = Mac.getInstance(algoritmo.mac());
+            mac.init(new SecretKeySpec(secreto, algoritmo.mac()));
             byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(paso).array());
             int offset = hash[hash.length - 1] & 15;
             int numero = ByteBuffer.wrap(hash).getInt(offset) & Integer.MAX_VALUE;

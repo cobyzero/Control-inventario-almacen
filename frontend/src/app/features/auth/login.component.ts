@@ -387,6 +387,10 @@ export class LoginComponent implements OnInit {
   protected readonly desafioMfa = signal<string | null>(null);
 
   ngOnInit(): void {
+    if (this.auth.autenticado()) {
+      void this.router.navigate(['/dashboard']);
+      return;
+    }
     this.auth.obtenerConfiguracionCaptcha().subscribe({
       next: (config) => {
         this.captchaEnabled.set(config.enabled);
@@ -397,12 +401,6 @@ export class LoginComponent implements OnInit {
         this.captchaEnabled.set(true);
       },
     });
-  }
-
-  constructor() {
-    if (this.auth.autenticado()) {
-      void this.router.navigate(['/dashboard']);
-    }
   }
 
   protected invalido(campo: 'usuario' | 'password'): boolean {

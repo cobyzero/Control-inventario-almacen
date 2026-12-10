@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -111,17 +112,17 @@ class AutenticacionIT {
         var usuario = usuarioRepository.findByUsernameIgnoreCase("almacenero.prueba").orElseThrow();
         usuario.setDebeCambiarPassword(true);
         usuarioRepository.saveAndFlush(usuario);
-        var loginTemporal = mockMvc.perform(post("/api/v1/auth/login")
+        var loginTemporal = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpoLogin(usuario.getUsername(), PASSWORD)))
                 .andExpect(status().isOk()).andReturn();
         String tokenTemporal = json.readTree(loginTemporal.getResponse().getContentAsString()).get("accessToken").asText();
         String nueva = "OtraClave#2048";
-        mockMvc.perform(post("/api/v1/perfil/password").header("Authorization", "Bearer " + tokenTemporal)
+        mockMvc.perform(post("/api/v1/perfil/password").with(csrf()).header("Authorization", "Bearer " + tokenTemporal)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.createObjectNode().put("passwordActual", PASSWORD)
                                 .put("passwordNueva", nueva).put("confirmacion", nueva).toString()))
                 .andExpect(status().isNoContent());
-        var loginNuevo = mockMvc.perform(post("/api/v1/auth/login")
+        var loginNuevo = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(cuerpoLogin(usuario.getUsername(), nueva)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.configuracionMfaPendiente").value(true)).andReturn();
@@ -135,7 +136,7 @@ class AutenticacionIT {
     @Test
     @DisplayName("el login entrega access token, refresh token y los permisos del usuario")
     void loginExitoso() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
@@ -148,12 +149,12 @@ class AutenticacionIT {
     @Test
     @DisplayName("las credenciales invalidas devuelven 401 sin revelar si el usuario existe")
     void credencialesInvalidas() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("almacenero.prueba", "ClaveIncorrecta#1")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
 
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("no.existe", "ClaveIncorrecta#1")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
@@ -170,7 +171,7 @@ class AutenticacionIT {
     @Test
     @DisplayName("con token pero sin el permiso requerido responde 403")
     void sinPermisoNoHayAcceso() throws Exception {
-        String respuesta = mockMvc.perform(post("/api/v1/auth/login")
+        String respuesta = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
                 .andExpect(status().isOk())
@@ -189,7 +190,7 @@ class AutenticacionIT {
     void enlacesDeAplicacionesSoloParaAdmin() throws Exception {
         String ruta = "/api/v1/aplicaciones";
         mockMvc.perform(get(ruta)).andExpect(status().isUnauthorized());
-        var ingreso = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        var ingreso = mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
                 .andExpect(status().isOk()).andReturn();
         String token = json.readTree(ingreso.getResponse().getContentAsString()).get("accessToken").asText();
@@ -203,7 +204,7 @@ class AutenticacionIT {
     @Test
     @DisplayName("el login valida el cuerpo de la peticion")
     void validacionDeEntrada() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"usuario\":\"\",\"password\":\"\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value("VALIDACION"))
@@ -213,17 +214,17 @@ class AutenticacionIT {
     @Test
     @DisplayName("el refresh token rotado no se puede reutilizar")
     void refreshTokenRotatorio() throws Exception {
-        String respuesta = mockMvc.perform(post("/api/v1/auth/login")
+        String respuesta = mockMvc.perform(post("/api/v1/auth/login").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("almacenero.prueba", PASSWORD)))
                 .andReturn().getResponse().getContentAsString();
         String refresh = respuesta.split("\"refreshToken\":\"")[1].split("\"")[0];
 
-        mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"%s\"}".formatted(refresh)))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"%s\"}".formatted(refresh)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.codigo").value("TOKEN_INVALIDO"));
@@ -232,7 +233,7 @@ class AutenticacionIT {
     @Test
     void desafioDeUnUsoYRestablecimientoRevocanNavegadorYSesion() throws Exception {
         Usuario usuario = usuarioRepository.findByUsernameIgnoreCase("almacenero.prueba").orElseThrow();
-        byte[] secreto = totp.generarSecreto();
+        byte[] secreto = totp.generarSecreto(pe.cid.sgai.seguridad.domain.AlgoritmoTotp.SHA1);
         UsuarioMfa mfa = new UsuarioMfa(usuario.getId());
         mfa.setSecretoCifrado(totp.cifrar(secreto, usuario.getId()));
         mfa.setVersionSesion("mfa-prueba");
@@ -240,7 +241,7 @@ class AutenticacionIT {
         mfa.setUltimoPaso(0L);
         mfaRepository.saveAndFlush(mfa);
         String login = cuerpoLogin(usuario.getUsername(), PASSWORD);
-        String preliminar = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String preliminar = mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(login))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.accessToken").doesNotExist())
@@ -251,7 +252,7 @@ class AutenticacionIT {
         String segundoPaso = """
                 {"desafioMfa":"%s","codigo":"%s","recordarNavegador":true}
                 """.formatted(desafio, codigo);
-        var respuesta = mockMvc.perform(post("/api/v1/auth/login/mfa").secure(true)
+        var respuesta = mockMvc.perform(post("/api/v1/auth/login/mfa").with(csrf()).secure(true)
                         .contentType(MediaType.APPLICATION_JSON).content(segundoPaso))
                 .andExpect(status().isOk())
                 .andExpect(cookie().httpOnly("sgai_mfa_navegador_" + usuario.getId(), true))
@@ -260,21 +261,27 @@ class AutenticacionIT {
                 .andReturn().getResponse();
         Cookie navegador = respuesta.getCookie("sgai_mfa_navegador_" + usuario.getId());
         String sesion = json.readTree(respuesta.getContentAsString()).path("accessToken").asText();
-        mockMvc.perform(post("/api/v1/auth/login/mfa").contentType(MediaType.APPLICATION_JSON).content(segundoPaso))
+        mockMvc.perform(post("/api/v1/auth/login/mfa").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(segundoPaso))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("MFA_DESAFIO_INVALIDO"));
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(login).cookie(navegador))
+        // Un navegador de otro sitio no puede iniciar la sesión con la cookie recordada.
+        mockMvc.perform(post("/api/v1/auth/login").header("Sec-Fetch-Site", "cross-site")
+                        .contentType(MediaType.APPLICATION_JSON).content(login).cookie(navegador))
+                .andExpect(status().isForbidden());
+        // Una cookie recordada por sí sola no autentica peticiones a la API.
+        mockMvc.perform(get("/api/v1/perfil").cookie(navegador)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(login).cookie(navegador))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin(usuario.getUsername(), "Incorrecta#1")).cookie(navegador))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.codigo").value("CREDENCIALES_INVALIDAS"));
-        mockMvc.perform(post("/api/v1/usuarios/{id}/reset-mfa", usuario.getId())
+        mockMvc.perform(post("/api/v1/usuarios/{id}/reset-mfa", usuario.getId()).with(csrf())
                         .header("Authorization", "Bearer " + sesion))
                 .andExpect(status().isForbidden());
 
         String adminToken = tokenAdministrador();
         mockMvc.perform(get("/api/v1/usuarios").param("mfaActivo", "true").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElementos").value(1));
-        mockMvc.perform(post("/api/v1/usuarios/{id}/reset-mfa", usuario.getId())
+        mockMvc.perform(post("/api/v1/usuarios/{id}/reset-mfa", usuario.getId()).with(csrf())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
         assertThat(credencialesMfa.existsById(jwt.hashear(navegador.getValue()))).isFalse();
@@ -294,7 +301,7 @@ class AutenticacionIT {
         usuarioRepository.save(Usuario.builder().username("admin.prueba").email("admin.prueba@nipromed.com")
                 .passwordHash(passwordEncoder.encode(PASSWORD)).nombres("Admin").apellidos("Prueba")
                 .debeCambiarPassword(false).roles(new LinkedHashSet<>(Set.of(admin))).build());
-        String respuesta = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String respuesta = mockMvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(cuerpoLogin("admin.prueba", PASSWORD)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return json.readTree(respuesta).path("accessToken").asText();
