@@ -32,7 +32,7 @@ jobs:
           cache: maven
 
       - name: Compilar y ejecutar pruebas
-        run: mvn -B verify
+        run: bash ../scripts/maven-ci.sh verify
 
       - name: Publicar reporte de cobertura
         if: always()
@@ -95,7 +95,7 @@ jobs:
           SGAI_E2E_PASSWORD: Inventario#2026
           SGAI_LOGIN_POR_MINUTO: '60'
         run: |
-          mvn -B -q package -DskipTests
+          bash ../scripts/maven-ci.sh package -DskipTests
           export SGAI_MFA_KEY="$(openssl rand -base64 32)"
           java -jar target/sgai.jar > arranque.log 2>&1 &
           PID=$!
