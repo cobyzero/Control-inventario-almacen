@@ -17,6 +17,7 @@ interface AltaMfa {
   secreto: string;
   cuenta: string;
   desafio: string;
+  algoritmo: 'SHA256';
 }
 
 const EMISOR_MFA = 'SGAI-CID';
@@ -67,7 +68,7 @@ const EMISOR_MFA = 'SGAI-CID';
                     }
                     <details [open]="!codigoQr() && !generandoQr()" class="mx-auto mt-3 max-w-sm text-sm">
                       <summary class="cursor-pointer font-medium underline">Ingresar clave manualmente</summary>
-                      <p class="mt-2">Agregue una cuenta basada en tiempo con el nombre {{ configuracion.cuenta }}.</p>
+                      <p class="mt-2">Agregue la cuenta {{ configuracion.cuenta }} con {{ configuracion.algoritmo }}, seis dígitos y 30 segundos.</p>
                       <code class="mt-2 block break-all select-all rounded-md border border-border p-2"
                             id="clave-mfa">{{ configuracion.secreto }}</code>
                     </details>
@@ -210,7 +211,7 @@ export class PerfilMfaComponent {
     const parametros = new URLSearchParams({
       secret: alta.secreto,
       issuer: EMISOR_MFA,
-      algorithm: 'SHA1',
+      algorithm: alta.algoritmo,
       digits: '6',
       period: '30',
     });

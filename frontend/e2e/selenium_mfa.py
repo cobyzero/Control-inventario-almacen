@@ -15,8 +15,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 
 def generar_codigo(secreto, paso):
-    clave = base64.b32decode(secreto)
-    digest = hmac.new(clave, paso.to_bytes(8, "big"), hashlib.sha1).digest()
+    clave = base64.b32decode(secreto + "=" * (-len(secreto) % 8))
+    digest = hmac.new(clave, paso.to_bytes(8, "big"), hashlib.sha256).digest()
     inicio = digest[-1] & 15
     numero = int.from_bytes(digest[inicio:inicio + 4], "big") & 0x7FFFFFFF
     return f"{numero % 1000000:06d}"

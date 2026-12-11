@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.util.WebUtils;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.http.CacheControl;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +36,15 @@ public class AuthController {
     private static final String COOKIE_MFA = "sgai_mfa_navegador";
     private final AuthService authService;
     private final Environment environment;
+
+    @SecurityRequirements
+    @GetMapping("/csrf")
+    public ResponseEntity<TokenCsrf> csrf(CsrfToken token) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(new TokenCsrf(token.getHeaderName(), token.getToken()));
+    }
+
+    private record TokenCsrf(String cabecera, String token) {}
 
     @SecurityRequirements
     @GetMapping("/captcha-config")

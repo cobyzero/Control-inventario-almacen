@@ -176,7 +176,7 @@ public class AuthService {
         mfaRepository.save(mfa);
         credencialesMfa.deleteByUsuarioIdAndTipo(usuario.getId(), CredencialMfa.Tipo.ALTA);
         String desafio = crearCredencial(usuario.getId(), CredencialMfa.Tipo.ALTA, Duration.ofMinutes(10));
-        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername(), desafio);
+        return new AltaMfa(totp.codificarBase32(secreto), usuario.getUsername(), desafio, "SHA256");
     }
 
     @Transactional(noRollbackFor = RechazoAutenticacion.class)
@@ -248,7 +248,7 @@ public class AuthService {
 
     public record EstadoMfa(boolean disponible, boolean activo) {}
 
-    public record AltaMfa(String secreto, String cuenta, String desafio) {}
+    public record AltaMfa(String secreto, String cuenta, String desafio, String algoritmo) {}
 
     public record InicioSesion(TokenResponse tokens, String desafioMfa) {}
 

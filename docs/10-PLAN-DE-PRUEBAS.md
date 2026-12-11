@@ -92,7 +92,10 @@ try {
 
 El runner integral crea una base independiente en un directorio temporal, usa puertos 15439/18081 y detiene sus procesos al finalizar. No apunta a la base local de trabajo ni a Railway. El análisis SonarQube falla si el Quality Gate no aprueba o no tiene condiciones evaluadas: un resultado vacío no es evidencia de calidad.
 
-Las dos alertas criptográficas/autenticación requieren revisión documentada: la API usa tokens Bearer y refresh explícito en JSON, sin sesión autenticada por cookies; la cookie recordada no reemplaza contraseña y CAPTCHA. TOTP utiliza HMAC-SHA1 conforme al algoritmo interoperable, mientras las contraseñas usan BCrypt. Estas justificaciones no se han usado para ocultar ni cerrar automáticamente alertas de SonarQube.
+Las dos alertas de autenticación siguen abiertas y requieren revisión:
+
+- **CSRF (S4502).** Spring usa su protección predeterminada para métodos de escritura. Angular y las pruebas de API obtienen el token en `GET /api/v1/auth/csrf`, conservan la cookie y envían la cabecera indicada. La cookie de navegador recordado no sustituye al token Bearer. El siguiente análisis debe confirmar el estado de la alerta.
+- **TOTP (S4790).** El commit de transición `50da898` conserva SHA-1 para las inscripciones existentes y usa SHA-256 para las nuevas. En un entorno con cuentas antiguas, aplique primero esa versión y coordine su restablecimiento y reinscripción con un autenticador compatible. Luego publique la versión final. V10 bloquea el cambio si encuentra una inscripción SHA-1 confirmada o pendiente sin vencer, incluso si la cuenta está desactivada. La versión final valida exclusivamente SHA-256. Vuelva a ejecutar SonarQube para verificar el cierre del hallazgo.
 
 Fuentes de ejecución: [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/), [CSP en Angular](https://angular.dev/best-practices/security), [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/try-out-sonarqube). La verificación de despliegue de [Railway](https://docs.railway.com/deployments/healthchecks) no constituye monitoreo continuo.
 
@@ -102,3 +105,9 @@ En **Administración → Aplicaciones**, ADMIN puede abrir SonarQube y Qallpamee
 
 - `SGAI_SONAR_WEB_URL` apunta por defecto a `http://localhost:9000`. Abra SGAI-CID en la computadora donde Docker publica ese puerto. Para otro equipo, use una instancia compartida con HTTPS y acceso privado, por ejemplo mediante la red corporativa o una VPN.
 - `SGAI_QALLPAMEET_URL` contiene la URL HTTPS de Qallpameet. La tarjeta indica que falta configurar la dirección cuando la variable está vacía.
+
+### Evidencia de Reporting para SGAI-CID
+
+El análisis local de referencia registró la revisión `e7a9dbb` con pruebas de frontend aún sin confirmar en Git. El Quality Gate aprobó con **80,0 % de cobertura en código nuevo**, **0,0 % de duplicación nueva** y **0 incidencias nuevas**. En el código global se registraron **24,6 % de cobertura**, **0,3 % de duplicación** y **0 vulnerabilidades, bugs y hotspots de seguridad**.
+
+Conserve `reports/sonar-quality-gate.json` y `reports/sonar-metricas.json` junto con el identificador del commit, la fecha del análisis y la referencia de código nuevo. En el panel local, **Reporting → Measures** muestra las métricas, **Activity** muestra su evolución y **Quality gate history** registra la aprobación. La cobertura del código nuevo y la cobertura global tienen denominadores distintos.

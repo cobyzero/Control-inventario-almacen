@@ -1,5 +1,9 @@
 import json, urllib.request, urllib.error, datetime, os, sys
 
+import http.cookiejar
+
+CLIENTE = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
 BASE = os.environ.get("SGAI_E2E_API", "http://localhost:18080/api/v1")
 TOKEN = {"v": None}
 ok = fail = 0
@@ -9,12 +13,16 @@ def llamar(metodo, ruta, cuerpo=None, esperado=None, cabeceras=None):
     datos = None if cuerpo is None else json.dumps(cuerpo).encode()
     req = urllib.request.Request(url, data=datos, method=metodo)
     req.add_header("Content-Type", "application/json")
+    if metodo not in ("GET", "HEAD", "OPTIONS", "TRACE"):
+        with CLIENTE.open(BASE + "/auth/csrf") as respuesta:
+            csrf = json.load(respuesta)
+        req.add_header(csrf["cabecera"], csrf["token"])
     if TOKEN["v"]:
         req.add_header("Authorization", "Bearer " + TOKEN["v"])
     for k, v in (cabeceras or {}).items():
         req.add_header(k, v)
     try:
-        with urllib.request.urlopen(req) as r:
+        with CLIENTE.open(req) as r:
             texto = r.read().decode("utf-8-sig")
             if not texto:
                 return r.status, None

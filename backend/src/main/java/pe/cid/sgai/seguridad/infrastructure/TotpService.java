@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
 
-/** RFC 6238: SHA-1, seis digitos y pasos de 30 segundos. */
+/** RFC 6238: seis digitos y pasos de 30 segundos. */
 @Service
 public class TotpService {
     private static final String BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -46,7 +46,7 @@ public class TotpService {
     }
 
     public byte[] generarSecreto() {
-        return random.generateSeed(20);
+        return random.generateSeed(32);
     }
 
     public String codificarBase32(byte[] secreto) {
@@ -114,10 +114,8 @@ public class TotpService {
 
     private byte[] codigo(byte[] secreto, long paso) {
         try {
-            // HMAC-SHA1 es el algoritmo TOTP interoperable de RFC 6238, no un hash de contrasena.
-            // Las contrasenas usan BCrypt y los secretos TOTP se almacenan con AES-GCM.
-            Mac mac = Mac.getInstance("HmacSHA1");
-            mac.init(new SecretKeySpec(secreto, "HmacSHA1"));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secreto, "HmacSHA256"));
             byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(paso).array());
             int offset = hash[hash.length - 1] & 15;
             int numero = ByteBuffer.wrap(hash).getInt(offset) & Integer.MAX_VALUE;
